@@ -19,6 +19,10 @@
 
 ## Execução local
 
+O pacote da revisão `a9065a5` foi extraído em duas pastas de uma instalação Apache isolada, uma com o passeio sintético publicado e outra com a edição habilitada. Os caminhos usados foram `/magic_vale/` e `/magic_vale_editor/`. Com Apache 2.4.58 e PHP 8.2.12 do XAMPP, passaram `npm run published-smoke` e `npm run smoke` nos respectivos endereços. A resposta da página foi HTTP 200 com `X-Content-Type-Options: nosniff`. O acesso a `package.json` retornou HTTP 403. A exportação sintética continha 44 estações e 44 imagens.
+
+Para repetir, extraia o ZIP de instalação em uma pasta vazia do servidor. Na cópia destinada ao teste de publicação, extraia também um ZIP de produção aprovado em `assets/tour/`. Configure `BASE_URL` com a URL da pasta, incluindo a barra final, e execute `npm run published-smoke` a partir do repositório com as dependências instaladas. Em uma cópia sem passeio publicado, execute `npm run smoke`. O teste sintético não substitui a aprovação do passeio real.
+
 Os testes foram executados com Node.js, Chrome e Apache/PHP do XAMPP em configuração isolada. A exportação sintética do fluxo de aprovação gerou 44 PNGs de 2048 × 1024. A leitura independente confirmou CRC, dimensões, conexões simétricas, distância máxima de 10 m e câmera a 1,60 m do piso sintético.
 
 ## Limites da verificação
