@@ -8,6 +8,10 @@ Os contornos cadastrados, as regiões extraídas das imagens e os caminhos são 
 
 A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamente 0,307325 m/px da captura. A barra e o perímetro produzem valores diferentes. A escala real da prancha ainda precisa de uma medida independente. O ensaio de 0,43, o ajuste por marcos e a busca numérica de encaixe são opções de conferência, sem aprovação automática.
 
+**Encaixar no limite** calcula uma escala viável e um limite superior numérico para a maior escala uniforme, mantendo o norte fixo. A busca subdivide o espaço de translação e escala e usa a distância assinada ao limite para descartar regiões impossíveis. A diferença é informada na interface e na exportação. Se o limite de busca for atingido, a interface informa a diferença restante. Os limites se referem aos polígonos traçados e à escala estimada da captura, sujeitos à precisão numérica e à revisão dos contornos.
+
+**Propor posições nesta escala** apresenta até quatro translações válidas, com contornos tracejados para comparação. A busca amostra posições e verifica as bordas completas de cada opção. A lista pode omitir opções entre pontos da grade.
+
 ## Uso
 
 1. Abra **Conferir encaixe no terreno**. Ajuste a opacidade, confira a grade e amplie as regiões críticas. **Reproduzir ensaio 0,43** reproduz o ensaio da especificação. As linhas magenta indicam cortes externos propostos.

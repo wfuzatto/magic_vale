@@ -201,15 +201,20 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
         <button class="secondary" id="testRegistration">Reproduzir ensaio 0,43</button>
         <button class="secondary" id="matchPoints">Ajustar por pontos</button>
         <button class="secondary" id="fitBoundary">Encaixar no limite</button>
+        <button class="secondary" id="proposePlacements">Propor posições nesta escala</button>
+        <label id="placementOptions" hidden>Posição proposta <select id="placementChoice"></select></label>
+        <p id="placementOptionsStatus" role="status"></p>
         <canvas id="sourceCanvas" width="1206" height="898" aria-label="Selecionar ponto na planta original" hidden></canvas>
         <p id="matchHint" hidden></p>
         <button class="secondary" id="finishMatch" hidden>Aplicar pontos</button>
         <button class="secondary" id="resetRegistration">Restaurar encaixe inicial</button>
         <button class="secondary" id="exportRegistration">Exportar encaixe</button>
         <p id="registrationResult" role="status"></p>
+        <p id="fitBoundsStatus" role="status"></p>
       </div>
     </div>
     <h2>Medidas estimadas do contorno</h2>
+    <details><summary>Conferir escalas da captura</summary><div id="captureDiagnostics"></div></details>
     <p id="placementMetrics"></p>
     <label>Ampliar região <select id="registrationFocus"><option value="outline">Contorno completo</option></select></label>
     <p id="focusMetrics"></p>

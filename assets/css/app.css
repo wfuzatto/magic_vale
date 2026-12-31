@@ -35,3 +35,5 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 #orthoDialog{width:min(1000px,96vw)}
 #orthoDialog label{display:grid;gap:5px;margin:8px 0}
 #orthoCanvas{display:block;width:100%;height:auto;border-radius:8px}
+#captureDiagnostics{overflow-x:auto}#captureDiagnostics table{border-collapse:collapse;font-size:13px}
+#captureDiagnostics td{padding:6px;border:1px solid #bccdc2;white-space:nowrap}

@@ -1,9 +1,24 @@
-import { boundary, earthMetersPerPixel, projectPlan, fitNorth, defaultRegistration, assessOutline, fitWithinBoundary,inspectPlacement } from './registration.js';
+import { boundary, earthMetersPerPixel, projectPlan, fitNorth, defaultRegistration, assessOutline,inspectPlacement } from './registration.js';
+import {captureDiagnostics} from './capture-calibration.js';
 
 const $=id=>document.getElementById(id), dialog=$('registrationDialog');
 const canvas=$('registrationCanvas'), ctx=canvas.getContext('2d'), sourceCanvas=$('sourceCanvas');
 let images,outline,access=[],cuts=[],initial,transform,drag,matching=false,pairs=[],pending=null,northDegrees=15;
+let fitWorker=null,fitResult=null,alternatives=[];
 const refRatio=1090/1612;
+function showCaptureDiagnostics() {
+  const d=captureDiagnostics(),root=$('captureDiagnostics'),table=document.createElement('table');
+  const row=values=>{const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td);}table.append(tr);};
+  row(['Referência','m/px','Perímetro (m)','Área (m²)','Dif. perímetro','Dif. área']);
+  for(const r of d.rows) row([r.method,r.scale.toFixed(6),r.perimeter.toFixed(2),r.area.toFixed(2),
+    r.perimeterDifferencePercent.toFixed(2)+'%',r.areaDifferencePercent.toFixed(2)+'%']);
+  const p=document.createElement('p');p.textContent='Contorno traçado '+d.perimeterPixels.toFixed(2)+' px e '+d.areaPixels.toFixed(1)+
+    ' px². Valores informados '+d.reportedPerimeter+' m e '+d.reportedArea+' m². Na linha v=500, intervalos u '+
+    d.section500.map(([a,b])=>'['+a.toFixed(1)+', '+b.toFixed(1)+']').join(' e ')+
+    '. A barra e os vértices são leituras aproximadas. A divergência pode refletir a leitura da imagem ou a projeção. Confirme com KML ou levantamento.';
+  root.replaceChildren(p,table);
+}
+showCaptureDiagnostics();
 function image(url) {
   return new Promise((resolve,reject)=>{
     const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url;
@@ -48,8 +63,18 @@ function detail(result) {
 }
 function draw() {
   if(!images || !transform) return;
+  if(fitResult && JSON.stringify(fitResult.transform)!==JSON.stringify(transform)) {
+    fitResult=null;$('fitBoundsStatus').textContent='';
+  }
+  if(alternatives.length && (alternatives[0].scale!==transform.scale || alternatives[0].northDegrees!==transform.northDegrees)) {
+    alternatives=[];$('placementOptions').hidden=true;$('placementOptionsStatus').textContent='';
+  }
   ctx.clearRect(0,0,1040,780);
   layers(ctx,$('registrationBase').value);
+  for(const [i,t] of alternatives.entries()) {
+    ctx.save();ctx.strokeStyle=['#55e6ff','#ffb64e','#c9a4ff','#79ff94'][i];ctx.lineWidth=3;ctx.setLineDash([7,5]);ctx.beginPath();
+    outline.forEach((p,j)=>{const q=projectPlan(p,t);j?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();ctx.stroke();ctx.restore();
+  }
   if($('registrationGrid').checked) {
     const step=20/earthMetersPerPixel;
     ctx.save();ctx.rotate(-transform.northDegrees*Math.PI/180);
@@ -181,19 +206,66 @@ $('resetRegistration').onclick=()=>{
   transform={...initial};endMatching();syncScale();remember();
 };
 $('fitBoundary').onclick=()=>{
-  if(!transform) return;
+  if(!transform || fitWorker) return;
+  if(matching) endMatching();
+  const snapshot=JSON.stringify(transform);
+  $('fitBoundary').disabled=true;$('fitBoundsStatus').textContent='Calculando os limites da escala…';
+  const finish=()=>{fitWorker?.terminate();fitWorker=null;$('fitBoundary').disabled=false;};
   try {
-    if(matching) endMatching();
-    transform=fitWithinBoundary(outline,northDegrees,initial);
-    syncScale();remember();draw();
-    $('registrationResult').textContent+=' Encaixe máximo aproximado com norte fixo. Confira a escala real.';
-  } catch { $('registrationResult').textContent='Não foi possível encaixar o contorno.'; }
+    fitWorker=new Worker(new URL('./fit-worker.js',import.meta.url),{type:'module'});
+    fitWorker.onmessage=({data})=>{
+      finish();
+      if(data.error || !data.result) {$('fitBoundsStatus').textContent='Não foi possível calcular o encaixe. '+(data.error || '');return;}
+      if(JSON.stringify(transform)!==snapshot) {$('fitBoundsStatus').textContent='O encaixe mudou durante o cálculo. Execute novamente.';return;}
+      fitResult=data.result;transform={...fitResult.transform};syncScale();remember();draw();
+      const low=transform.scale*earthMetersPerPixel,high=fitResult.upperScale*earthMetersPerPixel;
+      $('fitBoundsStatus').textContent='Escala viável '+low.toFixed(6)+' m/px · limite superior numérico '+high.toFixed(6)+
+        ' m/px · diferença '+(high-low).toFixed(7)+' m/px. '+(fitResult.withinTolerance?'Dentro da tolerância numérica.':'Limite de busca atingido.')+
+        ' Referência baseada nos contornos traçados.';
+    };
+    fitWorker.onerror=()=>{finish();$('fitBoundsStatus').textContent='Falha ao executar o cálculo de encaixe.';};
+    fitWorker.postMessage({outline,northDegrees,preferred:initial});
+  } catch {finish();$('fitBoundsStatus').textContent='O navegador não conseguiu iniciar o cálculo de encaixe.';}
+};
+$('proposePlacements').onclick=()=>{
+  if(!transform || fitWorker) return;
+  if(matching) endMatching();
+  const snapshot=JSON.stringify(transform);
+  $('placementOptionsStatus').textContent='Buscando posições válidas nesta escala…';
+  const finish=()=>{fitWorker?.terminate();fitWorker=null;$('proposePlacements').disabled=false;};
+  $('proposePlacements').disabled=true;
+  try {
+    fitWorker=new Worker(new URL('./fit-worker.js',import.meta.url),{type:'module'});
+    fitWorker.onmessage=({data})=>{
+      finish();
+      if(data.error || JSON.stringify(transform)!==snapshot) {
+        $('placementOptionsStatus').textContent=data.error || 'O encaixe mudou durante a busca. Execute novamente.';return;
+      }
+      alternatives=data.alternatives || [];
+      const list=$('placementChoice');list.replaceChildren();
+      alternatives.forEach((p,i)=>list.append(new Option('Posição '+(i+1)+' · origem '+p.x.toFixed(1)+', '+p.y.toFixed(1)+' px',String(i))));
+      $('placementOptions').hidden=!alternatives.length;
+      $('placementOptionsStatus').textContent=alternatives.length?alternatives.length+' posição(ões) válida(s) na amostra. Contornos tracejados mostram as opções.':
+        'Nenhuma posição válida encontrada na grade de amostragem.';
+      draw();
+    };
+    fitWorker.onerror=()=>{finish();$('placementOptionsStatus').textContent='Falha na busca de posições.';};
+    fitWorker.postMessage({mode:'alternatives',outline,transform});
+  } catch {finish();$('placementOptionsStatus').textContent='O navegador não conseguiu iniciar a busca.';}
+};
+$('placementChoice').onchange=()=>{
+  const t=alternatives[Number($('placementChoice').value)];if(!t) return;
+  transform={...t};syncScale();remember();draw();
 };
 $('exportRegistration').onclick=()=>{
   if(!transform) return;
   const blob=new Blob([JSON.stringify({coordinateSystem:'Google Earth capture pixels',...transform,
-    earthMetersPerPixel,assessment:assessOutline(outline,transform)},null,2)],{type:'application/json'});
+    earthMetersPerPixel,assessment:assessOutline(outline,transform),fitBounds:fitResult},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='magic-vale-encaixe.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
-dialog.addEventListener('close',()=>{if(matching) endMatching();});
+dialog.addEventListener('close',()=>{
+  if(matching) endMatching();
+  if(fitWorker) {fitWorker.terminate();fitWorker=null;$('fitBoundary').disabled=false;$('proposePlacements').disabled=false;
+    $('fitBoundsStatus').textContent='';$('placementOptionsStatus').textContent='';}
+});

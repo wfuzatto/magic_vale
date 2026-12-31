@@ -8,6 +8,7 @@
 - `npm run batch-smoke` cria dados sintéticos apenas no navegador de teste. Verifica o piloto, sua aprovação e a exportação de produção. Os dados sintéticos não fazem parte do pacote de implantação.
 - `npm run published-smoke` exige uma exportação de produção extraída em `assets/tour/`. Verifica a visita publicada, giro, avanço, retorno ao mapa e celular. Um gráfico equiretangular conhecido verifica a orientação vertical e horizontal. Uma cena sintética verifica também a orientação e a emenda da exportação.
 - A comparação ortográfica permite salvar a sobreposição e exportar os desvios amostrados por elemento. A direção solar precisa de aprovação para o piloto e a produção.
+- A busca de escala testa limites conhecidos, contenção em reentrâncias e alternativas de translação. O smoke executa a busca em segundo plano e seleciona uma alternativa. O diagnóstico da captura compara barra, perímetro e área, preservando os dois intervalos na seção v=500.
 - `php -l index.php` verifica a sintaxe PHP.
 
 ## Execução local

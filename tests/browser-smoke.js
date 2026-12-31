@@ -76,7 +76,12 @@ try {
   await page.locator('#registration').click();
   await page.locator('#testRegistration').click();
   assert.match(await page.locator('#placementMetrics').textContent(),/Terreno livre/);
+  await page.locator('#proposePlacements').click();
+  await page.locator('#placementOptions').waitFor({state:'visible'});
+  assert.ok(await page.locator('#placementChoice option').count()>1);
+  await page.locator('#placementChoice').selectOption('1');
   await page.locator('#fitBoundary').click();
+  await page.waitForFunction(()=>document.getElementById('fitBoundsStatus').textContent.includes('limite superior numérico'));
   assert.match(await page.locator('#registrationResult').textContent(),/fora do limite: 0 de/);
   const registrationDownload=page.waitForEvent('download');
   await page.locator('#exportRegistration').click();
