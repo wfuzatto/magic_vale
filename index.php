@@ -40,6 +40,19 @@ $originalLayout = ($_GET['layout'] ?? '') !== 'implantation';
           <?php endif; ?>
         </div>
         <div class="map-scale" id="mapScale"></div>
+        <section id="sectionInspector" class="section-inspector" aria-label="Inspeção de corte horizontal" hidden>
+          <strong>Corte horizontal</strong> <span id="sectionLabel" role="status"></span>
+          <div class="section-controls">
+            <button id="sectionPrev" aria-label="Corte anterior">−</button>
+            <input id="sectionPosition" type="range" aria-label="Posição norte do corte em metros">
+            <button id="sectionNext" aria-label="Próximo corte">+</button>
+          </div>
+          <canvas id="sectionChart" width="900" height="44" aria-label="Intervalos do corte no eixo leste"></canvas>
+          <div id="sectionEnds" class="section-ends"></div>
+          <label>Elemento <select id="sectionFeature"></select></label>
+          <div id="sectionIntervals"></div>
+          <small>Amarelo no mapa indica o corte. As cores mostram os elementos atravessados. Contornos estimados.</small>
+        </section>
         <div class="measure-hint" id="measureHint" hidden></div>
       </div>
       <div id="walkView" class="view" hidden>

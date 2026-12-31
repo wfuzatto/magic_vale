@@ -31,7 +31,13 @@ try {
   await page.locator('#showPaths').uncheck();
   await page.locator('#showPaths').check();
   await page.locator('#showSections').check();
+  assert.ok(await page.locator('#sectionInspector').isVisible());
+  const sectionBefore=await page.locator('#sectionLabel').textContent();
+  await page.locator('#sectionNext').click();
+  assert.notEqual(await page.locator('#sectionLabel').textContent(),sectionBefore);
+  assert.ok(await page.locator('#sectionChart').isVisible());
   await page.locator('#showSections').uncheck();
+  assert.equal(await page.locator('#sectionInspector').isVisible(),false);
   await page.locator('#original').click();
   assert.ok(await page.locator('#planDialog').isVisible());
   await page.locator('#closeDialog').click();

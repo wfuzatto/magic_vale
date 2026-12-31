@@ -8,7 +8,8 @@ import {ZipArchive,localCoordinates} from './archive.js';
 import {readRegistration,registrationScale,drawOverlay,loadOverlay} from './overlay.js';
 import {boundary,unprojectPlan} from './registration.js';
 import {mountReview} from './review-ui.js';
-import {toSection,fromSection} from './review-data.js';
+import {toSection,fromSection,featuresOf} from './review-data.js';
+import {mountSectionInspector,sectionColor} from './section-inspector.js';
 
 const $ = id => document.getElementById(id);
 $('scene').addEventListener('tourerror',()=>fail('Não foi possível carregar o panorama desta estação. Escolha outro ponto ou avise o responsável pelo site.'));
@@ -18,6 +19,8 @@ let pan = { x: 0, y: 0 }, drag = null, lookDrag = null;
 let measuring = false, measurePoints = [], defaults;
 let overlayImages=null, overlayTransform=null, overlayVisible=false;
 let review=null,publishedTour=null;
+let publishedFeatures=null;
+const sectionInspector=mountSectionInspector(()=>drawMap());
 const originalLayout = document.body.dataset.layout === 'original';
 const suffix = originalLayout ? '-original' : '';
 const calibrationKey = 'magic-vale-calibration-v1' + suffix;
@@ -61,22 +64,26 @@ function drawMap() {
   if(overlayVisible && overlayImages) drawOverlay(ctx,overlayImages.earth,overlayImages.cutout,overlayTransform);
   else ctx.drawImage(image, 0, 0, width, height);
   if ($('showSections').checked) {
-    const system=data.coordinateSystem,proposed=review?.state().bandMeters || 1;
-    const step=proposed*Math.max(1,Math.ceil(4*system.metersPerPixel/(scale*proposed)));
-    const corners=[[0,0],[width,0],[0,height],[width,height]].map(p=>toSection(p,system));
-    const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]),left=Math.min(...xs),right=Math.max(...xs);
-    ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();ctx.lineWidth=1/scale;
-    const polygons=(review?.features() || []).filter(f=>f.shape==='polygon')
-      .map(f=>(f.rings || [f.points]).map(r=>r.map(p=>toSection(p,system))));
-    for(let y=Math.ceil(Math.min(...ys)/step)*step;y<=Math.max(...ys);y+=step) {
-      ctx.strokeStyle=Math.abs(y/10-Math.round(y/10))<1e-6?'#f5ce61dd':'#f5ce6155';
-      ctx.beginPath();ctx.moveTo(...fromSection([left,y],system));ctx.lineTo(...fromSection([right,y],system));ctx.stroke();
-      ctx.strokeStyle='#ff8c3c';
-      for(const rings of polygons) for(const ring of rings) for(const [a,b] of horizontalSections(ring,y)) {
-        ctx.beginPath();ctx.moveTo(...fromSection([a,y],system));ctx.lineTo(...fromSection([b,y],system));ctx.stroke();
+    $('sectionInspector').hidden=false;
+    const system=data.coordinateSystem,features=review?.features() || (publishedFeatures ||= featuresOf(data));
+    const cut=sectionInspector.update(system,features,review?.state().bandMeters || data.sectionBandMeters || 1),y=-cut.north;
+    ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
+    ctx.strokeStyle='#302400';ctx.lineWidth=5/scale;
+    ctx.beginPath();ctx.moveTo(...fromSection([cut.range.left,y],system));ctx.lineTo(...fromSection([cut.range.right,y],system));ctx.stroke();
+    ctx.strokeStyle='#ffde38';ctx.lineWidth=3/scale;ctx.setLineDash([12/scale,5/scale]);
+    ctx.stroke();ctx.setLineDash([]);
+    for(const f of cut.items) {
+      if(cut.selected!=='all' && cut.selected!==f.id) continue;
+      ctx.strokeStyle=sectionColor(f.kind);ctx.fillStyle=sectionColor(f.kind);ctx.lineWidth=6/scale;
+      for(const [a,b] of f.intervals) {
+        const p=fromSection([a,y],system),q=fromSection([b,y],system);
+        if(Math.abs(b-a)<1e-6) {ctx.beginPath();ctx.arc(...p,4/scale,0,Math.PI*2);ctx.fill();}
+        else {ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();}
       }
     }
     ctx.restore();
+  } else {
+    $('sectionInspector').hidden=true;
   }
   if ($('showPaths').checked) {
     ctx.lineWidth = 2 / scale; ctx.strokeStyle = '#72f2b0'; ctx.lineJoin = 'round';

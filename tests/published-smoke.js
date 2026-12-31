@@ -14,6 +14,10 @@ try {
   await page.locator('#loading').waitFor({state:'hidden'});
   assert.ok(await page.locator('body.published-tour').count(),'Instale uma exportação de produção antes deste teste.');
   assert.equal(await page.locator('#reviewOpen').isVisible(),false);
+  await page.locator('#showSections').check();
+  assert.ok(await page.locator('#sectionInspector').isVisible());
+  await page.locator('#sectionNext').click();
+  await page.locator('#showSections').uncheck();
   const first=page.waitForResponse(r=>/\/assets\/tour\/panoramas\//.test(r.url()));
   await page.locator('#startWalk').click();assert.equal((await first).status(),200);
   const canvas=page.locator('#scene canvas');await canvas.waitFor();await page.waitForTimeout(400);

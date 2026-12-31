@@ -4,6 +4,8 @@ Aplicação PHP e JavaScript para consultar a planta, conferir o encaixe no terr
 
 A página inicial abre a planta original. A referência corrigida pode ser consultada pelo link lateral ou por `?layout=implantation`. Em **Sobrepor no terreno**, a planta original é exibida sobre a captura do Google Earth.
 
+Para ver os cortes, marque **Faixas métricas**. A linha amarela mostra o corte horizontal selecionado e a faixa colorida mostra os intervalos atravessados. Use a barra ou os botões para avançar e voltar. Selecione um elemento para consultar seus intervalos no eixo leste. As posições e os contornos ainda são estimativas para revisão.
+
 ## Estado da implantação
 
 Os contornos cadastrados, as regiões extraídas das imagens e os caminhos são aproximações para revisão. As alturas não fornecidas permanecem pendentes. A vista técnica projeta a planta no piso e mostra volumes apenas a partir de malhas fornecidas e aprovadas. O panorama técnico recebe uma marca visível. A produção fica bloqueada enquanto houver pendências.
