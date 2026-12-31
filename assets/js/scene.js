@@ -103,15 +103,33 @@ export function createScene(container, data, onMove) {
   const tileMat = new THREE.MeshStandardMaterial({ map: surfaceTexture('#a75b35','tile'), side: THREE.DoubleSide });
   const glass = new THREE.MeshStandardMaterial({ color: 0x34545a, roughness: 0.3 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x765539 });
-  // Fine surface detail remains visible when the aerial texture is viewed at eye level.
-  const detail = surfaceTexture('#929292','plaster');
+  // Separate repeating ground materials keep aerial details out of the
+  // eye-level view while retaining the reference's vegetation distribution.
+  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
+  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#808080';grassCtx.fillRect(0,0,512,512);
+  let groundSeed=23;
+  const groundRandom=()=>{groundSeed=(groundSeed*16807)%2147483647;return groundSeed/2147483647;};
+  for(let i=0;i<75000;i++) {
+    const v=85+Math.floor(groundRandom()*85);
+    grassCtx.strokeStyle='rgb('+v+','+v+','+v+')';grassCtx.lineWidth=0.6+groundRandom();
+    const x=groundRandom()*512,y=groundRandom()*512;
+    grassCtx.beginPath();grassCtx.moveTo(x,y);grassCtx.lineTo(x+groundRandom()*4-2,y-1-groundRandom()*5);grassCtx.stroke();
+  }
+  const detail=new THREE.CanvasTexture(grassCanvas);detail.wrapS=detail.wrapT=THREE.RepeatWrapping;
+  const soilDetail=surfaceTexture('#929292','plaster');
+  soilDetail.colorSpace=THREE.NoColorSpace;
+  const vegetationMask=textureLoader.load(new URL('../images/vegetacao-mask.png',import.meta.url).href,render);
   ground.material.onBeforeCompile = shader => {
     shader.uniforms.detailMap = { value: detail };
-    shader.fragmentShader = 'uniform sampler2D detailMap;\n' + shader.fragmentShader.replace(
+    shader.uniforms.soilMap = {value:soilDetail};
+    shader.uniforms.vegetationMap = {value:vegetationMask};
+    shader.fragmentShader = 'uniform sampler2D detailMap; uniform sampler2D soilMap; uniform sampler2D vegetationMap;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-       float grain = texture2D(detailMap, vMapUv * vec2(${width*scale/3.0},${height*scale/3.0})).r;
-       diffuseColor.rgb *= 0.78 + grain * 0.65;`
+       vec2 detailUv=vMapUv*vec2(${width*scale/3.0},${height*scale/3.0});
+       float grass=texture2D(vegetationMap,vMapUv).r;
+       float grain=mix(texture2D(soilMap,detailUv).r,texture2D(detailMap,detailUv).r,grass);
+       diffuseColor.rgb *= 0.65+grain*0.7;`
     );
   };
   function pavingTexture() {
@@ -133,7 +151,68 @@ export function createScene(container, data, onMove) {
     return t;
   }
   const paving=pavingTexture();
-  const pavingMat=new THREE.MeshStandardMaterial({map:paving,bumpMap:paving,bumpScale:0.035,roughness:0.94,side:THREE.DoubleSide});
+  // The paving texture includes joints and grain. Avoid screen-space bump
+  // derivatives on grazing-angle WebGL views, which can produce black faces.
+  const pavingMat=new THREE.MeshStandardMaterial({map:paving,roughness:0.94,side:THREE.DoubleSide});
+  const waterMask=textureLoader.load(new URL('../images/agua-mask.png',import.meta.url).href,render);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(width*scale,height*scale),new THREE.ShaderMaterial({
+    uniforms:{mask:{value:waterMask}},
+    vertexShader:`
+      varying vec2 tex; varying vec3 pos;
+      void main(){tex=uv;vec4 w=modelMatrix*vec4(position,1.0);pos=w.xyz;
+        gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:`
+      uniform sampler2D mask; varying vec2 tex; varying vec3 pos;
+      void main(){
+        float region=texture2D(mask,tex).r;
+        if(region < 0.25) discard;
+        float ripple=sin(pos.x*7.0+sin(pos.z*2.1))*0.12+sin(pos.z*9.0+pos.x*1.8)*0.08;
+        vec3 normal=normalize(vec3(ripple*0.22,1.0,ripple*0.16));
+        vec3 eye=normalize(cameraPosition-pos);
+        float fres=pow(1.0-max(dot(normal,eye),0.0),4.0);
+        vec3 base=mix(vec3(0.025,0.075,0.06),vec3(0.018,0.22,0.25),step(0.75,region));
+        vec3 col=mix(base*(1.0+ripple*0.25),vec3(0.48,0.67,0.75),fres*0.72);
+        gl_FragColor=vec4(col,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  water.rotation.x=-Math.PI/2; water.position.y=0.012; scene.add(water);
+  if(data.road) {
+    const curve=new THREE.CatmullRomCurve3(data.road.points.map(p=>world(p)),true,'centripetal');
+    const count=Math.ceil(curve.getLength()), asphalt=surfaceTexture('#53585a','plaster');
+    const roadMat=new THREE.MeshStandardMaterial({map:asphalt,roughness:0.96,side:THREE.DoubleSide});
+    const edgeMat=new THREE.MeshStandardMaterial({color:0xbab7a6,roughness:1,side:THREE.DoubleSide});
+    function strip(left,right,y,material) {
+      const v=[], uv=[], idx=[];
+      for(let i=0;i<=count;i++) {
+        const t=i/count,p=curve.getPointAt(t),d=curve.getTangentAt(t);
+        const side=new THREE.Vector3(-d.z,0,d.x).normalize();
+        for(const offset of [left,right]) {
+          const q=p.clone().addScaledVector(side,offset);
+          v.push(q.x,y,q.z); uv.push(t*curve.getLength()/3,offset/3);
+        }
+        if(i) {const k=i*2;idx.push(k-2,k-1,k,k-1,k+1,k);}
+      }
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+      const m=new THREE.Mesh(g,material);m.receiveShadow=true;scene.add(m);
+    }
+    const half=data.road.width/2;
+    strip(-half,half,0.016,roadMat);
+    strip(-half-0.22,-half,0.025,edgeMat);strip(half,half+0.22,0.025,edgeMat);
+    strip(-half+0.18,-half+0.25,0.019,edgeMat);strip(half-0.25,half-0.18,0.019,edgeMat);
+    const length=curve.getLength(), n=Math.floor(length/4);
+    const marks=new THREE.InstancedMesh(new THREE.BoxGeometry(0.09,0.012,1.8),edgeMat,n);
+    const obj=new THREE.Object3D();
+    for(let i=0;i<n;i++) {
+      const p=curve.getPointAt(i/n),d=curve.getTangentAt(i/n);
+      obj.position.set(p.x,0.028,p.z);obj.rotation.y=Math.atan2(d.x,d.z);obj.updateMatrix();
+      marks.setMatrixAt(i,obj.matrix);
+    }
+    scene.add(marks);
+  }
   data.paths.forEach((path,pathIndex) => {
     const vertices=[], uvs=[], indices=[];
     const points=path.points.map(p=>world(p));
@@ -154,6 +233,15 @@ export function createScene(container, data, onMove) {
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     geo.setIndex(indices); geo.computeVertexNormals();
     const pathMesh=new THREE.Mesh(geo,pavingMat); pathMesh.receiveShadow=true; scene.add(pathMesh);
+    for(const endpoint of [path.points[0],path.points[path.points.length-1]]) {
+      const shared=data.paths.some(other=>other!==path && other.points.some(p=>p[0]===endpoint[0] && p[1]===endpoint[1]));
+      if(shared) continue;
+      const half=pathIndex===0?2.25:1.35;
+      const cap=new THREE.CircleGeometry(half,24),uv=cap.attributes.uv;
+      for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*half/2,uv.getY(i)*half/2);
+      const m=new THREE.Mesh(cap,pavingMat);m.rotation.x=-Math.PI/2;
+      m.position.copy(world(endpoint,0.027+pathIndex*0.001));m.receiveShadow=true;scene.add(m);
+    }
   });
   function structure(item) {
     const pts = item.polygon;
@@ -247,6 +335,31 @@ export function createScene(container, data, onMove) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
     return m;
   }
+  for(const coaster of data.coasters || []) {
+    const curve=new THREE.CatmullRomCurve3(coaster.points.map(([u,v,h])=>world([u,v],h)),true,'centripetal');
+    const length=curve.getLength(), segments=Math.max(80,Math.ceil(length*2));
+    for(const offset of [-0.42,0.42]) {
+      const rail=[];
+      for(let i=0;i<segments;i++) {
+        const t=i/segments,p=curve.getPointAt(t),d=curve.getTangentAt(t);
+        rail.push(p.addScaledVector(new THREE.Vector3(-d.z,0,d.x).normalize(),offset));
+      }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail,true),segments,0.085,6,true),metal);
+    }
+    const ties=Math.ceil(length/0.9);
+    const sleepers=new THREE.InstancedMesh(new THREE.BoxGeometry(1.2,0.12,0.14),metal,ties);
+    const o=new THREE.Object3D();
+    for(let i=0;i<ties;i++) {
+      const t=i/ties,p=curve.getPointAt(t),d=curve.getTangentAt(t);
+      o.position.copy(p);o.rotation.y=Math.atan2(d.x,d.z);o.updateMatrix();sleepers.setMatrixAt(i,o.matrix);
+    }
+    sleepers.castShadow=true;scene.add(sleepers);
+    const supports=Math.ceil(length/4);
+    for(let i=0;i<supports;i++) {
+      const p=curve.getPointAt(i/supports);
+      rod(p.clone().setY(0),p.clone().setY(p.y-0.12),0.12,frameMat);
+    }
+  }
   for (const ride of data.rides) {
     const base = world(ride.center), radius = ride.radius * scale;
     if (ride.type === 'tent') {
@@ -270,13 +383,24 @@ export function createScene(container, data, onMove) {
       rod(base.clone().add(new THREE.Vector3(-2, 0, 0)), center, 0.17, metal);
       rod(base.clone().add(new THREE.Vector3(2, 0, 0)), center, 0.17, metal);
     } else {
-      mesh(new THREE.CylinderGeometry(radius * 0.85, radius, 0.45, 32), cream, base.clone().setY(0.225));
-      rod(base, base.clone().setY(ride.height), 0.16, metal);
-      mesh(new THREE.ConeGeometry(radius * 0.78, 0.9, 24), red, base.clone().setY(ride.height));
-      for (let i = 0; i < 6; i++) {
-        const a = i * Math.PI / 3;
-        mesh(new THREE.BoxGeometry(0.7, 0.8, 0.7), i % 2 ? red : cream,
-          base.clone().add(new THREE.Vector3(Math.cos(a) * radius * 0.62, 1.2, Math.sin(a) * radius * 0.62)));
+      const palette=(ride.colors||['#b83b29','#ffdf9b']).map(color=>new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide}));
+      mesh(new THREE.CylinderGeometry(radius * 0.88, radius, 0.4, 32), frameMat, base.clone().setY(0.2));
+      mesh(new THREE.TorusGeometry(radius*0.83,0.13,6,40),palette[1],base.clone().setY(0.43)).rotation.x=Math.PI/2;
+      rod(base, base.clone().setY(ride.height), 0.2, metal);
+      if(ride.type==='carousel') {
+        for(let i=0;i<16;i++) {
+          mesh(new THREE.ConeGeometry(radius*0.88,0.85,2,1,true,i*Math.PI/8,Math.PI/8),
+            palette[i%2],base.clone().setY(ride.height));
+        }
+      }
+      const arms=ride.type==='spinner'?8:10;
+      for(let i=0;i<arms;i++) {
+        const a=i*Math.PI*2/arms;
+        const end=base.clone().add(new THREE.Vector3(Math.cos(a)*radius*0.67,1.05,Math.sin(a)*radius*0.67));
+        rod(base.clone().setY(ride.height*0.65),end,0.08,metal);
+        const seat=mesh(new THREE.BoxGeometry(0.72,0.62,0.8),palette[i%2],end);
+        seat.rotation.y=-a;
+        if(ride.type==='carousel') rod(end,end.clone().setY(ride.height-0.25),0.045,metal);
       }
     }
   }
@@ -291,18 +415,36 @@ export function createScene(container, data, onMove) {
   }
   if (data.trees?.length) {
     const count = data.trees.length;
-    const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1), leaf, count*3);
+    const foliageCanvas=document.createElement('canvas');foliageCanvas.width=foliageCanvas.height=256;
+    const fg=foliageCanvas.getContext('2d');fg.fillStyle='#658442';fg.fillRect(0,0,256,256);
+    let seed=113;
+    const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+    for(let i=0;i<14000;i++) {
+      fg.fillStyle=['#587435','#77964d','#47632b','#829c55'][Math.floor(random()*4)];
+      fg.beginPath();fg.ellipse(random()*256,random()*256,0.5+random()*2.2,0.4+random()*1.2,random()*Math.PI,0,Math.PI*2);fg.fill();
+    }
+    const foliageTexture=new THREE.CanvasTexture(foliageCanvas);foliageTexture.colorSpace=THREE.SRGBColorSpace;
+    const foliage=new THREE.MeshStandardMaterial({map:foliageTexture,roughness:1});
+    const crownGeometry=new THREE.IcosahedronGeometry(1,2);
+    const pos=crownGeometry.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      const r=1+0.13*Math.sin(x*13+y*7)*Math.cos(z*11-y*5);
+      pos.setXYZ(i,x*r,y*r,z*r);
+    }
+    crownGeometry.computeVertexNormals();
+    const crowns = new THREE.InstancedMesh(crownGeometry, foliage, count*5);
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.18,1,7), bark, count);
     const dummy = new THREE.Object3D();
     data.trees.forEach(([u,v,h],i) => {
       const p=world([u,v]);
       dummy.position.copy(p).setY(h*0.37); dummy.scale.set(1,h*0.74,1); dummy.updateMatrix();
       trunks.setMatrixAt(i,dummy.matrix);
-      for(let k=0;k<3;k++) {
-        const a=k*Math.PI*2/3 + i*0.7;
+      for(let k=0;k<5;k++) {
+        const a=k*Math.PI*2/5 + i*0.7;
         dummy.position.copy(p).add(new THREE.Vector3(Math.cos(a)*0.55,h*(0.82+k*0.06),Math.sin(a)*0.55));
-        dummy.scale.set(1.15,0.95,1.15); dummy.updateMatrix(); crowns.setMatrixAt(i*3+k,dummy.matrix);
-        crowns.setColorAt(i*3+k,new THREE.Color().setHSL(0.24+(i%5)*0.008,0.31,0.48));
+        dummy.rotation.y=i*0.7+k;dummy.scale.set(0.95,0.78,0.95); dummy.updateMatrix(); crowns.setMatrixAt(i*5+k,dummy.matrix);
+        crowns.setColorAt(i*5+k,new THREE.Color().setHSL(0.20+(i%5)*0.008,0.18,0.76));
       }
     });
     crowns.castShadow = trunks.castShadow = true;
@@ -329,11 +471,11 @@ export function createScene(container, data, onMove) {
     camera.updateProjectionMatrix();
     render();
   }
-  function move(point, direction = yaw) {
+  function move(point, direction = yaw, tilt = 0) {
     current = point;
     camera.position.copy(world(point, cameraHeight));
     yaw = direction;
-    pitch = 0;
+    pitch = Math.max(-Math.PI/2+0.001,Math.min(Math.PI/2-0.001,tilt));
     render();
   }
   function look(dx, dy) {
@@ -391,6 +533,21 @@ export function createScene(container, data, onMove) {
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
-  return { move, look, resize, project, panoramaBlob, canvas: renderer.domElement, get yaw() { return yaw; },
-    dispose() { disposed = true; observer.disconnect(); cancelAnimationFrame(frame); renderer.dispose(); } };
+  return { move, look, resize, project, panoramaBlob, canvas: renderer.domElement, get yaw() { return yaw; }, get pitch() {return pitch;},
+    dispose() {
+      disposed=true;observer.disconnect();cancelAnimationFrame(frame);
+      const geometries=new Set(),materials=new Set(),textures=new Set();
+      scene.traverse(o=>{
+        if(o.geometry) geometries.add(o.geometry);
+        if(o.material) for(const m of Array.isArray(o.material)?o.material:[o.material]) materials.add(m);
+      });
+      for(const m of materials) {
+        for(const v of Object.values(m)) if(v?.isTexture) textures.add(v);
+        for(const u of Object.values(m.uniforms||{})) if(u.value?.isTexture) textures.add(u.value);
+        m.dispose();
+      }
+      for(const g of geometries) g.dispose();
+      for(const t of textures) t.dispose();
+      renderer.dispose();renderer.domElement.remove();
+    } };
 }

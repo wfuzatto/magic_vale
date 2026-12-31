@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { distance, samplePath, buildGraph, nearestNode, bearing, horizontalSections, sliceTriangle } from '../assets/js/graph.js';
+import { distance, samplePath, buildGraph, nearestNode, bearing, horizontalSections, sliceTriangle, calibrate } from '../assets/js/graph.js';
 
 const data = JSON.parse(await readFile(new URL('../assets/data/park.json', import.meta.url)));
 const { metersPerPixel, stationSpacing, cameraHeight, width, height } = data.coordinateSystem;
@@ -80,5 +80,21 @@ test('ligações evitam as estruturas e atrações da prévia', () => {
       for(const s of data.structures) assert.ok(!inside(v,s.polygon), s.name + ' cruza o percurso');
       for(const r of data.rides) assert.ok(distance(v,r.center) >= r.radius, r.name + ' cruza o percurso');
     }
+  }
+});
+test('calibração usa distância e rumo medidos', () => {
+  const c=calibrate([0,0],[100,0],50,90);
+  assert.equal(c.metersPerPixel,0.5);
+  assert.equal(c.northYawDegrees,-180);
+  assert.equal(calibrate([0,0],[0,100],50,null,-165).northYawDegrees,-165);
+  assert.throws(()=>calibrate([0,0],[0,0],50,null));
+  assert.throws(()=>calibrate([0,0],[10,0],50,360));
+});
+test('vias e montanhas-russas mantêm coordenadas e alturas válidas', () => {
+  assert.ok(data.road.width>0 && data.road.points.length>10);
+  assert.equal(data.coasters.length,2);
+  for(const p of [...data.road.points,...data.coasters.flatMap(c=>c.points)]) {
+    assert.ok(p[0]>=0 && p[0]<width && p[1]>=0 && p[1]<height);
+    if(p.length===3) assert.ok(p[2]>0);
   }
 });

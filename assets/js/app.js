@@ -1,10 +1,15 @@
-import { buildGraph, nearestNode, bearing, distance, horizontalSections } from './graph.js';
+import { buildGraph, nearestNode, bearing, distance, horizontalSections, calibrate } from './graph.js';
 import { createScene } from './scene.js';
+import {createEditor} from './editor.js';
+import {geometryOf,geometryKeys,validateGeometry} from './editor-data.js';
+import {ZipArchive,localCoordinates} from './archive.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
 let data, graph, image, selected, activePlace = 0, mode = 'map', scene, transform, zoom = 1;
 let pan = { x: 0, y: 0 }, drag = null, lookDrag = null;
+let measuring = false, measurePoints = [], defaults;
+const calibrationKey = 'magic-vale-calibration-v1';
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 function fail(message) {
   $('loading').hidden = true;
@@ -49,6 +54,13 @@ function drawMap() {
       ctx.beginPath(); ctx.arc(...node.point, 2.2 / scale, 0, Math.PI * 2); ctx.fill();
     }
   }
+  if (measurePoints.length) {
+    ctx.strokeStyle='#ffd052'; ctx.fillStyle='#ffd052'; ctx.lineWidth=3/scale;
+    ctx.beginPath(); ctx.moveTo(...measurePoints[0]);
+    if(measurePoints[1]) ctx.lineTo(...measurePoints[1]);
+    ctx.stroke();
+    for(const p of measurePoints) {ctx.beginPath();ctx.arc(...p,5/scale,0,Math.PI*2);ctx.fill();}
+  }
   if (selected) {
     ctx.beginPath(); ctx.arc(...selected.point, 9 / scale, 0, Math.PI * 2);
     ctx.fillStyle = '#176344'; ctx.fill(); ctx.lineWidth = 3 / scale; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -72,6 +84,25 @@ function updatePanel() {
 function choose(node, placeIndex = -1) {
   selected = node; activePlace = placeIndex; updatePanel(); drawMap();
 }
+function listPlaces() {
+  $('places').replaceChildren();
+  data.places.forEach((p,i)=>{
+    const b=document.createElement('button');b.textContent=p.name;
+    b.onclick=()=>{
+      choose(nearestNode(graph.nodes,p.point),i);
+      if(mode==='walk') changeMode('walk');
+    };
+    $('places').append(b);
+  });
+}
+function applyGeometry(geometry) {
+  if(mode==='walk') changeMode('map');
+  if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
+  for(const key of geometryKeys) data[key]=structuredClone(geometry[key]);
+  graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
+  try {localStorage.setItem('magic-vale-geometry-v1',JSON.stringify(geometry));} catch {}
+  listPlaces();choose(nearestNode(graph.nodes,data.places[0].point),0);
+}
 function setZoom(next, cx, cy) {
   if (!transform) return;
   const r = canvas.getBoundingClientRect();
@@ -86,6 +117,7 @@ function setZoom(next, cx, cy) {
 }
 function changeMode(next) {
   if (!data) return;
+  if(next==='walk' && measuring) {measuring=false;measurePoints=[];updateMeasureHint();}
   if (next === 'walk' && !scene) {
     try {
       $('walkView').hidden = false;
@@ -106,6 +138,7 @@ function changeMode(next) {
   $('walkMode').setAttribute('aria-pressed', String(next === 'walk'));
   $('startWalk').hidden = next === 'walk'; $('backMap').hidden = next !== 'walk';
   $('savePanorama').hidden = next !== 'walk';
+  $('batchPanoramas').hidden = next !== 'walk';
   if (next === 'map') drawMap();
   else {
     scene.resize();
@@ -133,7 +166,7 @@ function updateHotspots() {
 }
 function updateCompass(yaw) {
   // North in the supplied screenshot is approximate and requires survey confirmation.
-  const north = -165 * Math.PI / 180;
+  const north = data.coordinateSystem.northYawDegrees * Math.PI / 180;
   const heading = ((north - yaw) * 180 / Math.PI % 360 + 360) % 360;
   $('compass').textContent = 'N · ' + Math.round(heading) + '°';
   if (!selected || !image) return;
@@ -199,8 +232,21 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   if (!drag) return;
   if (!drag.moved && transform) {
-    const p = mapPoint(e.clientX, e.clientY), n = nearestNode(graph.nodes, p);
-    if (distance(n.point, p) * transform.scale < 28) choose(n);
+    const p = mapPoint(e.clientX, e.clientY);
+    if(measuring) {
+      const {width,height}=data.coordinateSystem;
+      if(p[0]>=0 && p[0]<=width && p[1]>=0 && p[1]<=height) {
+        measurePoints.push(p);
+        if(measurePoints.length===2) {
+          if(distance(...measurePoints)<1) measurePoints.pop();
+          else openCalibration();
+        }
+        updateMeasureHint(); drawMap();
+      }
+    } else {
+      const n = nearestNode(graph.nodes, p);
+      if (distance(n.point, p) * transform.scale < 28) choose(n);
+    }
   }
   drag = null; canvas.classList.remove('dragging');
 });
@@ -221,6 +267,55 @@ $('zoomOut').onclick = () => setZoom(zoom / 1.3);
 $('resetMap').onclick = () => { zoom = 1; pan = { x: 0, y: 0 }; drawMap(); };
 $('showPaths').onchange = drawMap;
 $('showSections').onchange = drawMap;
+$('measure').onclick = () => {
+  if(!data) return;
+  changeMode('map'); measuring=true; measurePoints=[]; updateMeasureHint(); drawMap();
+};
+function updateMeasureHint() {
+  const hint=$('measureHint');
+  hint.hidden=!measuring;
+  if(!measuring) return;
+  hint.replaceChildren(document.createTextNode(measurePoints.length ? 'Selecione o ponto B. ' : 'Selecione o ponto A. '));
+  const cancel=document.createElement('button');cancel.textContent='Cancelar';
+  cancel.onclick=()=>{measuring=false;measurePoints=[];updateMeasureHint();drawMap();};hint.append(cancel);
+}
+function openCalibration() {
+  const pixels=distance(...measurePoints);
+  $('measuredDistance').textContent='A–B mede '+(pixels*data.coordinateSystem.metersPerPixel).toFixed(2)+' m na escala atual.';
+  $('realDistance').value=''; $('trueHeading').value='';
+  $('calibrationDialog').showModal();
+}
+function applyCalibration(settings, persist=true) {
+  const oldPoint=selected?.point;
+  Object.assign(data.coordinateSystem,settings);
+  graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
+  if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
+  try {
+    if(persist) localStorage.setItem(calibrationKey,JSON.stringify(settings));
+    else localStorage.removeItem(calibrationKey);
+  } catch {}
+  measuring=false;measurePoints=[];updateMeasureHint();
+  $('calibrationStatus').textContent=persist ? 'Escala calibrada neste navegador.' : 'Escala estimada.';
+  if(oldPoint) choose(nearestNode(graph.nodes,oldPoint),activePlace);
+  drawMap();
+}
+$('calibrationForm').onsubmit=e=>{
+  e.preventDefault();
+  try {
+    const heading=$('trueHeading').value==='' ? null : Number($('trueHeading').value);
+    const settings=calibrate(...measurePoints,Number($('realDistance').value),heading,data.coordinateSystem.northYawDegrees);
+    applyCalibration(settings);$('calibrationDialog').close();
+  } catch { $('measuredDistance').textContent='Informe uma distância e um rumo válidos.'; }
+};
+$('cancelCalibration').onclick=()=>{$('calibrationDialog').close();measuring=false;measurePoints=[];updateMeasureHint();drawMap();};
+$('calibrationDialog').addEventListener('cancel',()=>{measuring=false;measurePoints=[];updateMeasureHint();drawMap();});
+$('resetCalibration').onclick=()=>{applyCalibration(defaults,false);$('calibrationDialog').close();};
+$('exportCalibration').onclick=()=>{
+  const {metersPerPixel,northYawDegrees}=data.coordinateSystem;
+  const url=URL.createObjectURL(new Blob([JSON.stringify({metersPerPixel,northYawDegrees},null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='magic-vale-calibracao.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
 $('mapMode').onclick = $('backMap').onclick = () => changeMode('map');
 $('walkMode').onclick = $('startWalk').onclick = () => changeMode('walk');
 $('savePanorama').onclick = async () => {
@@ -234,6 +329,41 @@ $('savePanorama').onclick = async () => {
   } catch (e) { fail('Não foi possível exportar o panorama.'); }
   finally { button.disabled = false; button.textContent = 'Salvar panorama 360°'; }
 };
+$('batchPanoramas').onclick=async()=>{
+  if(!scene || mode!=='walk') return;
+  const dialog=$('batchDialog'),progress=$('batchProgress'),status=$('batchStatus');
+  const originalYaw=scene.yaw,originalPitch=scene.pitch, archive=new ZipArchive(), origin=data.places[0].point;
+  let cancelled=false;
+  const cancel=e=>{e?.preventDefault();cancelled=true;status.textContent='Finalizando cancelamento…';};
+  $('cancelBatch').onclick=cancel;dialog.oncancel=cancel;
+  progress.max=graph.nodes.length;progress.value=0;status.textContent='Preparando exportação…';dialog.showModal();
+  try {
+    const manifest={version:1,estimated:true,coordinateSystem:'Local ENU em metros',
+      panoramaCenterHeading:(data.coordinateSystem.northYawDegrees+360)%360,
+      originPixels:origin,...data.coordinateSystem,stations:[]};
+    for(const node of graph.nodes) {
+      if(cancelled) break;
+      scene.move(node.point,0);
+      const blob=await scene.panoramaBlob();
+      const name='panoramas/estacao-'+String(node.id+1).padStart(4,'0')+'.png';
+      await archive.add(name,blob);
+      const en=localCoordinates(node.point,origin,data.coordinateSystem.metersPerPixel,data.coordinateSystem.northYawDegrees);
+      manifest.stations.push({id:node.id+1,file:name,pixel:node.point,east:en.east,north:en.north,
+        height:data.coordinateSystem.cameraHeight,neighbors:node.neighbors.map(n=>n+1)});
+      progress.value=manifest.stations.length;
+      status.textContent=progress.value+' de '+graph.nodes.length+' panoramas';
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(!cancelled) {
+      await archive.add('manifest.json',new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}));
+      const url=URL.createObjectURL(archive.finish()),a=document.createElement('a');
+      a.href=url;a.download='magic-vale-panoramas.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+  } catch(e) {fail('Falha na exportação dos panoramas: '+e.message);}
+  finally {
+    scene.move(selected.point,originalYaw,originalPitch);dialog.oncancel=null;dialog.close();
+  }
+};
 $('original').onclick = () => $('planDialog').showModal();
 $('closeDialog').onclick = () => $('planDialog').close();
 $('planDialog').addEventListener('click', e => { if (e.target === $('planDialog')) $('planDialog').close(); });
@@ -244,21 +374,31 @@ async function init() {
     const response = await fetch('assets/data/park.json');
     if (!response.ok) throw new Error('Dados indisponíveis');
     data = await response.json();
+    defaults={metersPerPixel:data.coordinateSystem.metersPerPixel,northYawDegrees:data.coordinateSystem.northYawDegrees};
+    try {
+      const saved=JSON.parse(localStorage.getItem(calibrationKey));
+      if(saved && Number.isFinite(saved.metersPerPixel) && saved.metersPerPixel>0 &&
+        Number.isFinite(saved.northYawDegrees) && Math.abs(saved.northYawDegrees)<=180) {
+        Object.assign(data.coordinateSystem,{metersPerPixel:saved.metersPerPixel,northYawDegrees:saved.northYawDegrees});
+        $('calibrationStatus').textContent='Escala calibrada neste navegador.';
+      }
+    } catch {}
     const trees = await fetch('assets/data/trees.json');
     if (!trees.ok) throw new Error('Vegetação indisponível');
     data.trees = await trees.json();
+    const original=geometryOf(data);
+    try {
+      const saved=JSON.parse(localStorage.getItem('magic-vale-geometry-v1'));
+      if(saved && !validateGeometry(saved,data.coordinateSystem).length) {
+        for(const key of geometryKeys) data[key]=saved[key];
+      }
+    } catch {}
     graph = buildGraph(data.paths, data.coordinateSystem.metersPerPixel, data.coordinateSystem.stationSpacing);
     image = new Image();
     image.src = 'assets/images/implantacao-mapa.png';
     await image.decode();
-    data.places.forEach((p, i) => {
-      const b = document.createElement('button'); b.textContent = p.name;
-      b.onclick = () => {
-        choose(nearestNode(graph.nodes, p.point), i);
-        if (mode === 'walk') changeMode('walk');
-      };
-      $('places').append(b);
-    });
+    listPlaces();
+    createEditor(data,original,applyGeometry);
     choose(nearestNode(graph.nodes, data.places[0].point), 0);
     $('loading').hidden = true; drawMap();
   } catch (e) { fail('Não foi possível carregar o mapa. Confira os arquivos e tente novamente.'); }

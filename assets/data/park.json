@@ -6,6 +6,7 @@
     "metersPerPixel": 0.455,
     "cameraHeight": 1.6,
     "stationSpacing": 10,
+    "northYawDegrees": -165,
     "estimated": true
   },
   "paths": [
@@ -36,15 +37,23 @@
     {"name":"Pavilhão da entrada","height":3,"open":true,"polygon":[[650,234],[660,224],[682,237],[672,248]]},
     {"name":"Bilheteria","height":3,"polygon":[[578,410],[594,386],[631,375],[642,385],[611,404]]}
   ],
+  "road": {
+    "width": 4.2,
+    "points": [[35,124],[50,91],[93,65],[160,45],[235,27],[283,22],[302,39],[318,57],[345,64],[372,65],[395,71],[413,101],[432,134],[462,156],[493,181],[527,211],[564,232],[604,248],[642,265],[662,293],[661,324],[644,348],[617,365],[587,376],[563,386],[544,382],[517,359],[482,325],[449,299],[418,288],[385,286],[352,292],[321,306],[286,332],[252,365],[223,407],[204,439],[187,442],[166,421],[146,385],[125,345],[104,300],[82,252],[63,204],[48,161]]
+  },
+  "coasters": [
+    {"name":"Montanha-russa oeste","points":[[72,181,3],[80,173,4],[93,172,5],[111,176,6],[130,180,5],[149,180,4],[164,175,4],[170,166,5],[164,157,6],[153,152,7],[143,154,7],[130,165,6],[117,178,5],[103,190,4],[88,196,3],[77,193,3],[76,184,3],[80,181,3],[81,200,3],[85,214,3],[95,216,4],[111,206,5],[129,193,6],[146,182,5],[158,177,4],[144,170,4],[127,166,5],[110,163,6],[95,168,5],[82,175,4]]},
+    {"name":"Montanha-russa norte","points":[[184,120,3],[187,111,4],[197,107,5],[209,110,6],[222,116,6],[237,116,5],[248,119,4],[252,127,4],[247,136,5],[236,139,5],[221,136,4],[207,131,3],[194,133,3],[185,128,3]]}
+  ],
   "rides": [
     {"name":"Circo","center":[613,303],"radius":37,"height":9,"type":"tent"},
     {"name":"Roda-gigante","center":[382,255],"radius":18,"height":13,"type":"wheel"},
-    {"name":"Atração 1","center":[440,230],"radius":12,"height":3,"type":"round"},
-    {"name":"Atração 2","center":[463,265],"radius":14,"height":3,"type":"round"},
-    {"name":"Atração 3","center":[493,296],"radius":14,"height":3,"type":"round"},
-    {"name":"Atração 4","center":[527,333],"radius":14,"height":3,"type":"round"},
-    {"name":"Atração 5","center":[561,353],"radius":14,"height":3,"type":"round"},
-    {"name":"Atração 6","center":[550,269],"radius":16,"height":4,"type":"round"},
-    {"name":"Atração 7","center":[496,214],"radius":13,"height":3,"type":"round"}
+    {"name":"Atração 1","center":[440,230],"radius":12,"height":3,"type":"carousel","colors":["#f4b822","#fff0a4"]},
+    {"name":"Atração 2","center":[463,265],"radius":14,"height":3,"type":"spinner","colors":["#305d9d","#d59139"]},
+    {"name":"Atração 3","center":[493,296],"radius":14,"height":3,"type":"carousel","colors":["#c24231","#397c9d"]},
+    {"name":"Atração 4","center":[527,333],"radius":14,"height":3,"type":"spinner","colors":["#d87d24","#473e34"]},
+    {"name":"Atração 5","center":[561,353],"radius":14,"height":3,"type":"carousel","colors":["#3b83a2","#e6bc72"]},
+    {"name":"Atração 6","center":[550,269],"radius":16,"height":4,"type":"spinner","colors":["#c94031","#346ba1"]},
+    {"name":"Atração 7","center":[496,214],"radius":13,"height":3,"type":"spinner","colors":["#ae4f38","#ddad67"]}
   ]
 }

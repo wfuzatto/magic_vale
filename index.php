@@ -36,6 +36,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
           <label><input type="checkbox" id="showSections"> Cortes de 10 m</label>
         </div>
         <div class="map-scale" id="mapScale"></div>
+        <div class="measure-hint" id="measureHint" hidden></div>
       </div>
       <div id="walkView" class="view" hidden>
         <div id="scene"></div>
@@ -61,9 +62,14 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
       <button class="primary" id="startWalk">Entrar no passeio 360° <span>→</span></button>
       <button class="secondary" id="backMap" hidden>Voltar ao mapa</button>
       <button class="secondary" id="savePanorama" hidden>Salvar panorama 360°</button>
+      <button class="secondary" id="batchPanoramas" hidden>Exportar todos os panoramas</button>
       <h2>Locais do parque</h2>
       <div id="places" class="places"></div>
       <button class="secondary" id="original">Consultar planta original</button>
+      <button class="secondary" id="registration">Conferir encaixe no terreno</button>
+      <button class="secondary" id="editGeometry">Editar elementos</button>
+      <button class="secondary" id="measure">Medir e calibrar</button>
+      <p id="calibrationStatus" class="notice">Escala estimada.</p>
       <p class="notice">Prévia 3D com alturas e percursos estimados. A implantação segue a referência enviada. A escala e as fachadas aguardam levantamento e aprovação.</p>
     </aside>
   </main>
@@ -71,7 +77,71 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <div class="dialog-head"><strong>Planta original</strong><button id="closeDialog" aria-label="Fechar">×</button></div>
     <img src="assets/images/planta-original.jpeg" alt="Planta original de implantação do Magic Vale">
   </dialog>
+  <dialog id="batchDialog">
+    <strong>Exportação de panoramas</strong>
+    <p id="batchStatus" role="status"></p>
+    <progress id="batchProgress" value="0" max="1"></progress>
+    <button class="secondary" id="cancelBatch">Cancelar exportação</button>
+  </dialog>
+  <dialog id="editorDialog">
+    <div class="dialog-head"><strong>Editar geometria da prévia</strong><button id="closeEditor" aria-label="Fechar">×</button></div>
+    <p>Selecione um elemento e arraste seus pontos. As mudanças são locais até a exportação.</p>
+    <div class="registration-layout">
+      <canvas id="editorCanvas" width="820" height="520" aria-label="Editor de pontos do parque"></canvas>
+      <div class="registration-tools">
+        <label>Elemento <select id="editorItem"></select></label>
+        <label id="editorHeightLabel">Altura em metros <input id="editorHeight" type="number" min="0.1" max="149" step="0.1"></label>
+        <label id="editorRadiusLabel">Raio em pixels <input id="editorRadius" type="number" min="1" max="300" step="1"></label>
+        <button class="secondary" id="addVertex">Adicionar ponto</button>
+        <button class="secondary" id="removeVertex">Remover ponto</button>
+        <button class="secondary" id="undoEdit">Desfazer</button>
+        <button class="primary" id="applyEdit">Aplicar neste navegador</button>
+        <button class="secondary" id="exportEdit">Exportar geometria</button>
+        <label>Importar geometria <input id="importEdit" type="file" accept=".json,application/json"></label>
+        <button class="secondary" id="resetEdit">Restaurar original</button>
+        <p id="editorStatus" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="registrationDialog">
+    <div class="dialog-head"><strong>Sobreposição da planta no terreno</strong><button id="closeRegistration" aria-label="Fechar">×</button></div>
+    <p>Confira a planta original sobre o terreno. O norte permanece alinhado. A posição inicial é uma estimativa.</p>
+    <div class="registration-layout">
+      <canvas id="registrationCanvas" width="1040" height="780" aria-label="Sobreposição do terreno"></canvas>
+      <div class="registration-tools">
+        <label>Fundo <select id="registrationBase"><option value="earth">Google Earth</option><option value="reference">Referência corrigida</option></select></label>
+        <label>Opacidade da planta <input id="planOpacity" type="range" min="0" max="100" value="65"></label>
+        <label>Escala da planta <input id="planScale" type="range" min="0.5" max="1.5" step="0.001"></label>
+        <p>Arraste a planta no terreno para deslocá-la.</p>
+        <button class="secondary" id="matchPoints">Ajustar por pontos</button>
+        <button class="secondary" id="fitBoundary">Encaixar no limite</button>
+        <canvas id="sourceCanvas" width="1206" height="898" aria-label="Selecionar ponto na planta original" hidden></canvas>
+        <p id="matchHint" hidden></p>
+        <button class="secondary" id="finishMatch" hidden>Aplicar pontos</button>
+        <button class="secondary" id="resetRegistration">Restaurar encaixe inicial</button>
+        <button class="secondary" id="exportRegistration">Exportar encaixe</button>
+        <p id="registrationResult" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="calibrationDialog">
+    <form id="calibrationForm">
+      <div class="dialog-head"><strong>Calibrar pelo terreno</strong><button type="button" id="cancelCalibration" aria-label="Fechar">×</button></div>
+      <p id="measuredDistance"></p>
+      <label>Distância real entre os pontos, em metros
+        <input id="realDistance" type="number" min="0.01" step="any" required>
+      </label>
+      <label>Rumo verdadeiro de A para B, em graus, se conhecido
+        <input id="trueHeading" type="number" min="0" max="359.999" step="any">
+      </label>
+      <p>A calibração é salva neste navegador. Use a exportação para compartilhar a configuração.</p>
+      <button class="primary" type="submit">Aplicar calibração</button>
+      <button class="secondary" type="button" id="exportCalibration">Exportar configuração atual</button>
+      <button class="secondary" type="button" id="resetCalibration">Restaurar estimativa</button>
+    </form>
+  </dialog>
   <p id="error" class="error" role="alert" hidden></p>
   <script type="module" src="assets/js/app.js"></script>
+  <script type="module" src="assets/js/registration-ui.js"></script>
 </body>
 </html>

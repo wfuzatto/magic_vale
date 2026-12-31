@@ -7,6 +7,10 @@ Mapa interativo e passeio panorâmico para navegador, com PHP e arquivos estáti
 - Mapa com zoom, deslocamento, seleção de estações, percursos e cortes horizontais.
 - Passeio 3D em WebGL com visão livre, setas entre estações, bússola aproximada e minimapa.
 - Exportação de panorama equiretangular PNG de 2048 × 1024 em cada estação.
+- Exportação em lote dos panoramas em ZIP com `manifest.json`, coordenadas locais e conexões entre estações. A geração usa memória do navegador e pode levar vários minutos.
+- Conferência da planta original sobre o terreno, com opacidade, escala uniforme, norte fixo, ajuste por pontos e exportação do encaixe.
+- Medição entre dois pontos e calibração local da escala e do rumo. A configuração pode ser exportada.
+- Editor de vértices, alturas e raios para revisar caminhos, construções e atrações. A edição valida a conexão dos caminhos e a passagem pelas estruturas cadastradas.
 - Rede de percursos amostrada a cada 10 m, com estações adicionais nos encontros e finais. Câmera a 1,60 m do piso plano de prévia.
 - Interface adaptada para mouse, teclado e toque. A navegação 3D requer WebGL 2.
 
@@ -30,6 +34,12 @@ O servidor precisa servir arquivos `.js` como JavaScript e `.json` como JSON. Em
 
 A referência de implantação recebida é uma composição visual. Os contornos e percursos foram digitalizados aproximadamente sobre ela. As alturas, fachadas, materiais, vegetação e superfícies 3D são estimativas de prévia. O terreno é plano na cena. O passeio é renderizado em tempo real e os panoramas exportados representam essa cena. A precisão de uma visita construída exige levantamento, plantas dimensionadas, cotas e referências de fachadas aprovadas.
 
+Em **Conferir encaixe no terreno**, a planta original recortada pode ser comparada à captura do Google Earth e à referência corrigida. O recorte do contorno é aproximado. **Encaixar no limite** busca uma escala uniforme que caiba no polígono com o norte fixo. O encaixe pode diferir da referência visual e reduzir bastante a escala. O valor calculado exige conferência com medidas reais. **Ajustar por pontos** permite marcar correspondências e calcular um ajuste de escala e posição. A exportação salva a transformação em pixels da captura original.
+
+O ajuste de sobreposição fica neste navegador e serve à conferência. O mapa e a cena 3D continuam usando a referência corrigida e os contornos de `park.json`. Para publicar uma revisão, atualize os dados e as geometrias após aprovar o levantamento. A calibração por distância altera a escala e o rumo do mapa e do passeio no navegador local. Os campos exportados `metersPerPixel` e `northYawDegrees` podem ser copiados para `coordinateSystem` em `park.json` após revisão.
+
+Em **Editar elementos**, selecione um elemento e arraste seus vértices. Os vértices compartilhados dos caminhos se movem juntos. Aplicar salva a geometria no navegador e atualiza o passeio local. Exporte o JSON para compartilhar ou importar uma revisão. Para publicar, copie os campos exportados para `park.json`, regenere as imagens com `tools/prepare_images.py` e execute os testes.
+
 O projeto preserva a referência recebida em `assets/images/referencia-implantacao.png`, a captura do terreno em `terreno-google-earth.png` e a planta original em `planta-original.jpeg`. Verifique os direitos de publicação das imagens antes de divulgar o site. A imagem de satélite tem atribuição ao Google Earth na captura original.
 
 ## Desenvolvimento e testes
@@ -37,6 +47,8 @@ O projeto preserva a referência recebida em `assets/images/referencia-implantac
 Com Node.js instalado, execute `npm ci` e `npm test`. Para o smoke de navegador, inicie um servidor PHP e execute `npm run smoke`. A variável `BASE_URL` informa a URL e `CHROME_PATH` permite apontar para o executável do Chrome. O padrão no Windows usa o Chrome instalado em Program Files.
 
 As imagens e a lista de candidatos à vegetação já estão preparadas. Para regenerá-las após editar os dados, execute `python tools/prepare_images.py` com Pillow, NumPy e OpenCV instalados. Revise os resultados antes de publicar.
+
+O teste completo de exportação pode ser executado com `npm run batch-smoke`, usando `BASE_URL` e `BATCH_OUTPUT` para indicar o servidor e o arquivo ZIP de saída.
 
 Consulte `docs/QA.md` para os testes executados e as limitações conhecidas.
 

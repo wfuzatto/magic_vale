@@ -4,13 +4,25 @@
 
 - `npm test` verifica distâncias, amostragem, conectividade, simetria, limites das coordenadas, orientação e colisões entre ligações e estruturas de prévia.
 - Os testes de cortes verificam intervalos separados e conservação da área de triângulos recortados.
+- O ajuste de registro verifica norte fixo, escala uniforme e contenção do contorno em um polígono côncavo.
+- O smoke verifica a sobreposição, o encaixe no limite, a exportação e a calibração persistida no navegador.
 - `npm run smoke` usa Chrome e verifica carregamento, zoom, camadas, planta original, entrada no passeio, avanço, exportação PNG, retorno ao mapa, seleção de locais e visualização móvel.
 - O smoke registra erros de JavaScript, mensagens de console e respostas HTTP com status de erro.
 - `php -l index.php` verifica a sintaxe PHP.
 
 ## Execução local
 
-Em 30/12/2026, os 8 testes automatizados passaram com Node.js 24.19.0. A sintaxe PHP passou no PHP 8.2.12 do XAMPP. O smoke passou no Chrome em resoluções de desktop e celular, com o servidor de desenvolvimento PHP e com Apache 2.4.58 do XAMPP em configuração isolada. A resposta PHP foi HTTP 200.
+Na revisão atual, os 18 testes automatizados passaram com Node.js 24.19.0. A sintaxe PHP passou no PHP 8.2.12 do XAMPP. O smoke passou no Chrome em resoluções de desktop e celular, com o servidor de desenvolvimento PHP e com Apache 2.4.58 do XAMPP em configuração isolada. A resposta PHP foi HTTP 200.
+
+A exportação completa gerou 95 panoramas de 2048 × 1024 e um manifesto. A leitura do ZIP confirmou CRC, dimensões dos PNGs, conexões entre estações e altura de 1,60 m. O lote foi gerado em Chrome com renderização por software.
+
+## Conferência geométrica preliminar
+
+A leitura dos dez vértices da captura produz 346.128,5 px². A área informada de 32.691,45 m² resulta em 0,307325 m/px. A escala é uma estimativa da captura.
+
+O ajuste com norte de 15° à esquerda da vertical e três marcos visuais produz escala de 1,0282 px da captura por pixel da planta. Os resíduos dos três marcos são cerca de 1,5 m, 0,5 m e 1,8 m. O contorno aproximado da implantação, incluindo as rotatórias, apresenta afastamento máximo de aproximadamente 72,7 m fora do limite nessa transformação. A medição usa o contorno traçado em `plan-outline.json`.
+
+A busca de encaixe uniforme com norte fixo encontrou uma escala aproximada de 0,4923 px/px e nenhuma amostra externa no contorno traçado. Essa redução altera substancialmente o tamanho visual da implantação. A busca é numérica e depende do contorno e do rumo estimados. As duas opções exigem conferência com a planta dimensionada e o levantamento do terreno.
 
 ## Conferência visual
 

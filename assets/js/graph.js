@@ -63,6 +63,18 @@ export function bearing(a, b) {
   return Math.atan2(b[0] - a[0], b[1] - a[1]);
 }
 
+export function calibrate(a, b, meters, heading, previousNorth = -165) {
+  const pixels = distance(a,b);
+  if (!(pixels > 0 && Number.isFinite(meters) && meters > 0)) throw new Error('Medida inválida');
+  if (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading >= 360)) {
+    throw new Error('Rumo inválido');
+  }
+  const scale=meters/pixels;
+  if(scale<0.01 || scale>10) throw new Error('Escala fora do intervalo suportado');
+  const north = heading === null ? previousNorth : heading + bearing(a,b)*180/Math.PI;
+  return { metersPerPixel: scale, northYawDegrees: ((north + 180) % 360 + 360) % 360 - 180 };
+}
+
 // Intersections of a horizontal section with a polygon, in image coordinates.
 export function horizontalSections(polygon, y) {
   const hits = [];
