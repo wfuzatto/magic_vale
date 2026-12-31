@@ -23,7 +23,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <button id="walkMode" aria-pressed="false">Passeio 360°</button>
     </nav>
   </header>
-  <main>
+  <main inert>
     <section class="viewer" aria-label="Visualizador do parque">
       <div id="mapView" class="view">
         <canvas id="mapCanvas" aria-label="Mapa interativo do parque" tabindex="0"></canvas>
@@ -77,6 +77,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <button class="secondary" id="savePanorama" hidden>Salvar prévia técnica 360°</button>
       <button class="secondary" id="pilotPanoramas" hidden>Exportar piloto técnico</button>
       <button class="secondary" id="batchPanoramas" hidden>Exportar produção aprovada</button>
+      <div id="routeChoices" hidden><h2>Continuar pelo percurso</h2><div id="routeButtons" class="places"></div></div>
       <h2>Locais do parque</h2>
       <div id="places" class="places"></div>
       <button class="secondary" id="original">Consultar planta original</button>
@@ -127,12 +128,16 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
     <p id="resolutionNote"></p>
     <label>Medida real e referência usadas para calibrar a planta <textarea id="scaleEvidence" rows="2"></textarea></label>
     <p id="overlapStatus"></p>
+    <label>Azimute do sol a partir do norte, em graus <input id="sunAzimuth" type="number" min="0" max="359.999" step="any"></label>
+    <label>Altura do sol acima do horizonte, em graus <input id="sunAltitude" type="number" min="0.001" max="89.999" step="any"></label>
     <button class="secondary" id="reviewSections">Exportar cortes horizontais</button>
+    <button class="secondary" id="openOrthographic">Comparar projeção ortográfica</button>
     <div class="review-checks">
       <label><input id="approve-overlap" type="checkbox"> Aprovo a sobreposição, os cortes externos e a escala</label>
       <label><input id="approve-sections" type="checkbox"> Aprovo as faixas e tolerâncias propostas</label>
       <label><input id="approve-flat" type="checkbox"> Aprovo a prévia plana onde não há cotas levantadas</label>
       <label><input id="approve-coverage" type="checkbox"> Conferi a cobertura dos elementos, contornos e limites</label>
+      <label><input id="approve-lighting" type="checkbox" disabled> Aprovo a direção da iluminação e das sombras</label>
       <label><input id="approve-exceptions" type="checkbox" disabled> Aprovo as estações adicionais e finais do percurso</label>
       <label><input id="approve-pilot" type="checkbox" disabled> Aprovo o piloto exportado</label>
     </div>
@@ -141,6 +146,15 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
     <button class="secondary" id="reviewExport">Exportar revisão</button>
     <label>Importar revisão <input id="reviewImport" type="file" accept=".json,application/json"></label>
     <p id="reviewStatus" role="status"></p>
+  </dialog>
+  <dialog id="orthoDialog">
+    <div class="dialog-head"><strong>Projeção ortográfica da cena</strong><button id="closeOrtho" aria-label="Fechar">×</button></div>
+    <label>Elemento <select id="orthoItem"></select></label>
+    <label>Opacidade da projeção <input id="orthoOpacity" type="range" min="0" max="100" value="60"></label>
+    <canvas id="orthoCanvas" aria-label="Comparação da planta e da projeção"></canvas>
+    <p id="orthoStatus" role="status"></p>
+    <button class="secondary" id="orthoPng">Salvar comparação PNG</button>
+    <button class="secondary" id="orthoReport">Exportar desvios por elemento</button>
   </dialog>
   <dialog id="batchDialog">
     <strong>Exportação de panoramas</strong>

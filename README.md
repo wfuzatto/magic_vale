@@ -15,7 +15,8 @@ A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamen
 3. Em **Revisão técnica e aprovações**, registre a medida real e a referência usada. Resolva conflitos de limite e escala antes de aprovar a sobreposição. O encaixe altera somente escala uniforme e translação, com norte fixo.
 4. Revise os recortes, a largura proposta das faixas e a tolerância. Exporte os cortes métricos. A largura inicial de 1 m é uma proposta editável, independente do intervalo de 10 m entre câmeras.
 5. Revise caminhos caminháveis, bordas, larguras e cotas por vértice. Informe malhas, materiais e referências dos elementos. Confira as estações adicionais e finais, inclusive a conectividade por cota. A cobertura vetorizada e os cortes externos precisam de conferência humana. O piso plano é apenas uma prévia aprovada separadamente.
-6. Após aprovar as etapas, selecione um ponto próximo de uma curva e bifurcação para gerar o piloto técnico. Confira a ida, a volta e a sincronização. A produção só é liberada depois da aprovação do piloto e de todos os elementos. Alterações invalidam as aprovações afetadas.
+6. Informe o azimute do sol a partir do norte e sua altura acima do horizonte. Aprove a direção da iluminação e das sombras. Sem esses dados a iluminação é apenas técnica.
+7. Após aprovar as etapas, selecione um ponto próximo de uma curva e bifurcação para gerar o piloto técnico. Confira a ida, a volta e a sincronização. A produção só é liberada depois da aprovação do piloto e de todos os elementos. Alterações invalidam as aprovações afetadas.
 
 As revisões ficam no IndexedDB do navegador. Exporte a revisão em JSON para transferência e arquivamento. Ao importar, os dados são preservados e as aprovações precisam ser refeitas. Alterações de geometria, escala, referência visual ou tolerância exigem nova revisão. A imagem original permanece bloqueada como referência.
 
@@ -27,6 +28,8 @@ As revisões ficam no IndexedDB do navegador. Exporte a revisão em JSON para tr
 - `surfaces*.json` contém regiões vetorizadas por cor, incluindo vazios. Regiões pequenas podem ter sido omitidas. A revisão de cobertura deve identificar e corrigir essas lacunas.
 - As transformações em `review-data.js` convertem pixels em coordenadas locais leste e norte, com inversa. As cotas Z vêm das referências fornecidas.
 - A amostragem dos caminhos mantém distâncias acumuladas de 10 m, incluindo desníveis informados. Junções e finais podem acrescentar estações identificadas no manifesto. Caminhos com cotas diferentes não se conectam pelo mesmo ponto visual.
+- As malhas aprovadas são cortadas em faixas métricas na montagem da cena. As emendas interpolam cotas, coordenadas de textura e normais. Os cortes preservam a geometria contínua entre faixas.
+- **Comparar projeção ortográfica** mostra a projeção geométrica sobre a planta e exporta uma imagem e os desvios amostrados por elemento. Elementos sem malha ou contorno confirmado permanecem sem comparação.
 
 ### Malhas fornecidas
 
@@ -43,6 +46,12 @@ O exemplo ilustra o formato e não representa uma construção do parque. Para o
 Malhas importadas também aceitam `materials` e `materialIndices`, com um índice de material por triângulo. Texturas exigem `uv` por vértice. A geração de volumes simples interpola a cobertura entre vértices fornecidos e cria faces laterais entre os pontos da base e da cobertura. Use uma malha detalhada quando essa forma não representar o projeto aprovado.
 
 O manifesto de exportação contém identificador, pixels, coordenadas locais, altura da câmera, distância acumulada por percurso, tipo de estação e vizinhos. A câmera fica 1,60 m acima do piso local informado. A exportação usa imagens equiretangulares de 2048 × 1024 a partir da mesma cena.
+
+### Publicar o passeio aprovado
+
+Depois de aprovar e exportar a produção, extraia o conteúdo de `magic-vale-producao.zip` em `assets/tour/`, substituindo `manifest.json` e mantendo a pasta `panoramas/`. O site passa a abrir o mapa e os panoramas publicados automaticamente em qualquer navegador. As setas usam as posições e verificações de visibilidade exportadas. A lista de percursos oferece navegação pelas curvas quando a seta fica oculta. O ZIP do piloto não habilita publicação.
+
+Para voltar à revisão local com um passeio publicado, abra `?editor=1&layout=original`. A revisão fica no navegador usado para preparar a exportação. Restrinja o acesso à área de edição no servidor se necessário. Faça backup da pasta `assets/tour/` antes de substituir uma publicação. Ao atualizar a aplicação, preserve essa pasta para manter o passeio publicado.
 
 ## XAMPP e Locaweb
 

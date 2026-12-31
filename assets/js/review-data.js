@@ -172,9 +172,13 @@ function nondegenerate([a,b,c]) {
 }
 export function productionReady(review,key,features,system) {
   const plan=stationPlan(key,features,review.items || {},system);
-  return ['overlap','sections','flat','coverage'].every(k=>review.approvals?.[k]===key) &&
+  return validLighting(review.lighting) && ['overlap','sections','flat','coverage','lighting'].every(k=>review.approvals?.[k]===key) &&
     plan.measured && plan.connected && review.pilotComplete===true && review.approvals?.exceptions===plan.key &&
     review.approvals?.pilot===pilotKey(key,review.items || {}) && features.every(f=>itemReady(f,review.items?.[f.id],system,review.toleranceMeters));
+}
+export function validLighting(value) {
+  return !!value && finite(value.azimuth) && value.azimuth>=0 && value.azimuth<360 &&
+    finite(value.altitude) && value.altitude>0 && value.altitude<90;
 }
 export function stationPlan(key,features,items,system) {
   const paths=features.filter(f=>f.kind==='caminho').map(f=>({id:f.id,points:f.points,

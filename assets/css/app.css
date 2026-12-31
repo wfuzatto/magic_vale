@@ -28,3 +28,10 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 .review-checks{display:grid;gap:8px;margin:12px 0}
 .review-grid label:has(input[type=checkbox]){display:flex;align-items:center}
 @media(max-width:700px){.review-grid{grid-template-columns:1fr}.technical-label{max-width:65%}}
+.published-tour .layout-link,.published-tour #original,.published-tour #registration,
+.published-tour #editGeometry,.published-tour #reviewOpen,.published-tour #measure,
+.published-tour .panel .notice,.published-tour #showOverlay,.published-tour #overlayTools{display:none!important}
+.walk-help{pointer-events:none}
+#orthoDialog{width:min(1000px,96vw)}
+#orthoDialog label{display:grid;gap:5px;margin:8px 0}
+#orthoCanvas{display:block;width:100%;height:auto;border-radius:8px}

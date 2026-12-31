@@ -1,4 +1,6 @@
-import { buildGraph, nearestNode, bearing, distance, horizontalSections, calibrate,pilotStations } from './graph.js';
+import { buildGraph, nearestNode, bearing, distance, horizontalSections, calibrate,pilotStations,routeMarker,arrivalBearing } from './graph.js';
+import {blockedMarker} from './navigation.js';
+import {validPublishedTour,publishedGraph,createPublishedScene} from './published-tour.js';
 import { createScene } from './technical-scene.js';
 import {createEditor} from './editor.js';
 import {geometryOf,geometryKeys,validateGeometry} from './editor-data.js';
@@ -9,12 +11,13 @@ import {mountReview} from './review-ui.js';
 import {toSection,fromSection} from './review-data.js';
 
 const $ = id => document.getElementById(id);
+$('scene').addEventListener('tourerror',()=>fail('Não foi possível carregar o panorama desta estação. Escolha outro ponto ou avise o responsável pelo site.'));
 const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
 let data, graph, image, selected, activePlace = 0, mode = 'map', scene, transform, zoom = 1;
 let pan = { x: 0, y: 0 }, drag = null, lookDrag = null;
 let measuring = false, measurePoints = [], defaults;
 let overlayImages=null, overlayTransform=null, overlayVisible=false;
-let review=null;
+let review=null,publishedTour=null;
 const originalLayout = document.body.dataset.layout === 'original';
 const suffix = originalLayout ? '-original' : '';
 const calibrationKey = 'magic-vale-calibration-v1' + suffix;
@@ -111,6 +114,15 @@ function updatePanel() {
   $('pointName').textContent = place ? place.name : 'Ponto do percurso';
   $('pointDetails').textContent = selected ? 'Estação ' + (selected.id + 1) + ' · câmera a 1,60 m' : '';
   document.querySelectorAll('#places button').forEach((b,i) => b.classList.toggle('active', i === activePlace));
+  updateRoutes();
+}
+function updateRoutes() {
+  const root=$('routeButtons');root.replaceChildren();$('routeChoices').hidden=mode!=='walk' || !selected;
+  if(mode!=='walk' || !selected) return;
+  for(const id of selected.neighbors) {
+    const b=document.createElement('button');b.textContent='Seguir pelo percurso até a estação '+(id+1);
+    b.onclick=()=>goTo(id);root.append(b);
+  }
 }
 function choose(node, placeIndex = -1) {
   selected = node; activePlace = placeIndex; updatePanel(); drawMap();
@@ -162,7 +174,7 @@ function setZoom(next, cx, cy) {
 }
 function changeMode(next) {
   if (!data) return;
-  if(next==='walk' && !review?.canWalk()) {
+  if(next==='walk' && !publishedTour && !review?.canWalk()) {
     $('reviewOpen').click();
     $('reviewStatus').textContent='Aprove a prévia plana para abrir a vista técnica.';
     return;
@@ -171,7 +183,8 @@ function changeMode(next) {
   if (next === 'walk' && !scene) {
     try {
       $('walkView').hidden = false;
-      scene = createScene($('scene'), data, (yaw) => { updateHotspots(); updateCompass(yaw); });
+      const onMove=yaw=>{updateHotspots();updateCompass(yaw);};
+      scene=publishedTour?createPublishedScene($('scene'),publishedTour,onMove):createScene($('scene'),data,onMove);
       bindLook();
     } catch (e) {
       $('walkView').hidden = true;
@@ -187,29 +200,38 @@ function changeMode(next) {
   $('mapMode').setAttribute('aria-pressed', String(next === 'map'));
   $('walkMode').setAttribute('aria-pressed', String(next === 'walk'));
   $('startWalk').hidden = next === 'walk'; $('backMap').hidden = next !== 'walk';
-  $('savePanorama').hidden = next !== 'walk';
-  $('pilotPanoramas').hidden = next !== 'walk';
-  $('batchPanoramas').hidden = next !== 'walk';
+  $('savePanorama').hidden = next !== 'walk' || !!publishedTour;
+  $('pilotPanoramas').hidden = next !== 'walk' || !!publishedTour;
+  $('batchPanoramas').hidden = next !== 'walk' || !!publishedTour;
   if (next === 'map') drawMap();
   else {
-    $('technicalLabel').textContent=review?.ready()?'Cena aprovada':'Vista técnica · elementos pendentes sem volume';
+    $('technicalLabel').textContent=publishedTour?'Passeio 360°':review?.ready()?'Cena aprovada':'Vista técnica · elementos pendentes sem volume';
     scene.resize();
     const neighbor = graph.nodes[selected.neighbors[0]];
-    scene.move(selected.point, neighbor ? bearing(selected.point, neighbor.point) : 0,0,selected.floorZ);
+    const marker=neighbor && routeMarker(graph,selected.id,neighbor.id,data.coordinateSystem.metersPerPixel);
+    scene.move(selected.point, marker ? marker.heading : neighbor ? bearing(selected.point,neighbor.point) : 0,0,selected.floorZ);
   }
+  updateRoutes();
 }
 function goTo(id) {
   if (!selected.neighbors.includes(id)) return;
   const previous = selected;
   selected = graph.nodes[id]; activePlace = -1; updatePanel();
-  scene.move(selected.point, bearing(previous.point, selected.point),0,selected.floorZ);
+  scene.move(selected.point, arrivalBearing(graph,previous.id,selected.id),0,selected.floorZ);
 }
 function updateHotspots() {
   if (!scene || mode !== 'walk' || !selected) return;
   const root = $('hotspots'); root.replaceChildren();
   selected.neighbors.forEach(id => {
-    const n = graph.nodes[id], p = scene.project(n.point);
+    const marker=routeMarker(graph,selected.id,id,data.coordinateSystem.metersPerPixel);
+    if(!marker || blockedMarker(selected.point,marker.point,data.structures,data.rides) ||
+      !scene.canSee(marker.point,marker.z+0.45)) return;
+    const p = scene.project(marker.point,marker.z+0.45);
     if (!p.visible) return;
+    const view=$('scene').getBoundingClientRect(),x=view.left+p.x,y=view.top+p.y;
+    if([...document.querySelectorAll('.mini-map,.walk-help,.compass,.technical-label')].some(el=>{
+      const r=el.getBoundingClientRect();return x+22>r.left && x-22<r.right && y+22>r.top && y-22<r.bottom;
+    })) return;
     const b = document.createElement('button'); b.className = 'hotspot'; b.textContent = '➜';
     b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.transform = 'translate(-50%,-50%) rotate(-90deg)';
     b.setAttribute('aria-label', 'Avançar para estação ' + (id + 1));
@@ -428,9 +450,13 @@ async function exportPanoramas(pilot) {
   const stations=pilot?plannedPilot.nodes:graph.nodes,seen=new Set(stations.map(n=>n.id));
   progress.max=stations.length;progress.value=0;status.textContent='Preparando exportação…';dialog.showModal();
   try {
-    const manifest={...data.coordinateSystem,version:2,estimated:technicalPilot,pilot,coordinateSystem:'Local ENU em metros',
+    const manifest={...data.coordinateSystem,version:3,published:!pilot,estimated:technicalPilot,pilot,coordinateSystem:'Local ENU em metros',
       panoramaCenterHeading:(data.coordinateSystem.northYawDegrees+360)%360,
       originPixels:origin,stations:[]};
+    if(!pilot) {
+      const {reviewItems,...mapData}=data;
+      manifest.mapData=mapData;manifest.routes=graph.routes;
+    }
     for(const node of stations) {
       if(cancelled) break;
       scene.move(node.point,0,0,node.floorZ);
@@ -438,9 +464,15 @@ async function exportPanoramas(pilot) {
       const name='panoramas/estacao-'+String(node.id+1).padStart(4,'0')+'.png';
       await archive.add(name,blob);
       const en=localCoordinates(node.point,origin,data.coordinateSystem.metersPerPixel,data.coordinateSystem.northYawDegrees);
+      const visibleMarkers=[];
+      if(!pilot) for(const id of node.neighbors) {
+        const marker=routeMarker(graph,node.id,id,data.coordinateSystem.metersPerPixel);
+        if(marker && !blockedMarker(node.point,marker.point,data.structures,data.rides) && scene.canSee(marker.point,marker.z+0.45))
+          visibleMarkers.push({id:id+1,point:marker.point,z:marker.z});
+      }
       manifest.stations.push({id:node.id+1,file:name,pixel:node.point,east:en.east,north:en.north,
         z:node.floorZ+data.coordinateSystem.cameraHeight,height:data.coordinateSystem.cameraHeight,
-        visits:node.visits,neighbors:node.neighbors.filter(n=>!pilot || seen.has(n)).map(n=>n+1)});
+        visits:node.visits,neighbors:node.neighbors.filter(n=>!pilot || seen.has(n)).map(n=>n+1),visibleMarkers});
       progress.value=manifest.stations.length;
       status.textContent=progress.value+' de '+stations.length+' panoramas';
       await new Promise(resolve=>setTimeout(resolve,0));
@@ -474,6 +506,22 @@ new ResizeObserver(drawMap).observe(canvas.parentElement);
 
 async function init() {
   try {
+    if(new URLSearchParams(location.search).get('editor')!=='1') {
+      const response=await fetch('assets/tour/manifest.json');
+      if(response.ok) {
+        const candidate=await response.json();
+        if(candidate.published===true && !validPublishedTour(candidate)) throw new Error('Passeio publicado inválido');
+        if(validPublishedTour(candidate)) publishedTour=candidate;
+      }
+    }
+    if(publishedTour) {
+      data=publishedTour.mapData;graph=publishedGraph(publishedTour);
+      document.body.classList.add('published-tour');
+      image=new Image();image.src='assets/images/'+(data.assets?.map || 'implantacao-mapa.png');await image.decode();
+      $('miniCanvas').height=Math.round(410*data.coordinateSystem.height/data.coordinateSystem.width);
+      listPlaces();choose(nearestNode(graph.nodes,data.places[0].point),0);
+      $('loading').hidden=true;document.querySelector('main').inert=false;drawMap();return;
+    }
     const response = await fetch('assets/data/park' + suffix + '.json');
     if (!response.ok) throw new Error('Dados indisponíveis');
     data = await response.json();
@@ -513,7 +561,7 @@ async function init() {
     listPlaces();
     createEditor(data,original,applyGeometry);
     choose(nearestNode(graph.nodes, data.places[0].point), 0);
-    $('loading').hidden = true; drawMap();
+    $('loading').hidden = true;document.querySelector('main').inert=false;drawMap();
   } catch (e) { fail('Não foi possível carregar o mapa. Confira os arquivos e tente novamente.'); }
 }
 init();

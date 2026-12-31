@@ -1,4 +1,4 @@
-import {featuresOf,featureSummary,metricSections,contextKey,sourceFingerprint,pilotKey,stationPlan,itemReady,productionReady,validMesh,validImage,validOutline,outlineFeature,projectionDeviation} from './review-data.js';
+import {featuresOf,featureSummary,metricSections,contextKey,sourceFingerprint,pilotKey,stationPlan,itemReady,productionReady,validMesh,validImage,validOutline,outlineFeature,projectionDeviation,validLighting} from './review-data.js';
 import {localCoordinates} from './archive.js';
 import {inspectPlacement,earthMetersPerPixel} from './registration.js';
 import {buildReviewedMesh,meshTemplate} from './mesh-builder.js';
@@ -36,13 +36,15 @@ export async function mountReview(data,layout,onChange,registration) {
   const cuts=await fetch('assets/data/plan-cuts.json').then(r=>r.json());
   const sources=await sourceFingerprint();
   const dialog=$('reviewDialog'),select=$('reviewItem'),canvas=$('reviewCrop'),ctx=canvas.getContext('2d');
-  const plan=new Image();plan.onload=()=>{if(dialog.open) crop();};
+  const plan=new Image();plan.onload=()=>{if(dialog.open) crop();if($('orthoDialog').open) drawOrtho();};
   plan.src='assets/images/'+(data.assets?.map || 'implantacao-mapa.png');
   function refresh() {
     features=featuresOf(data);
     state.toleranceMeters ??= 2*data.coordinateSystem.metersPerPixel;
     key=contextKey(data,features,{bandMeters:state.bandMeters,toleranceMeters:state.toleranceMeters,
-      scaleEvidence:state.scaleEvidence || '',registration:registration(),outline,cuts,sources});
+      scaleEvidence:state.scaleEvidence || '',lighting:state.lighting || null,registration:registration(),outline,cuts,sources});
+    data.lighting=state.lighting || null;
+    data.sectionBandMeters=state.bandMeters;
     if(state.itemContext!==key) {
       for(const r of Object.values(state.items)) r.approved=false;
       state.itemContext=key;delete state.pilotGenerated;delete state.pilotStations;delete state.pilotComplete;
@@ -132,6 +134,8 @@ export async function mountReview(data,layout,onChange,registration) {
     const overlapOK=layout==='original' && placement.outsideArea<1e-5 &&
       mismatch<=state.toleranceMeters && !!state.scaleEvidence?.trim();
     $('scaleEvidence').value=state.scaleEvidence || '';
+    $('sunAzimuth').value=state.lighting?.azimuth ?? '';
+    $('sunAltitude').value=state.lighting?.altitude ?? '';
     $('overlapStatus').textContent=layout!=='original'?'Use a planta original para aprovar a produção.':
       'Fora do limite: '+placement.outsideArea.toFixed(1)+' m². Divergência máxima de escala no mapa: '+
       mismatch.toFixed(2)+' m. Informe a medida real usada e resolva os conflitos.';
@@ -139,7 +143,7 @@ export async function mountReview(data,layout,onChange,registration) {
     $('exceptionList').textContent=(!plan.connected?'Percursos desconectados nas cotas informadas.\n':'')+plan.exceptions.map(e=>e.station+' · u='+e.point[0].toFixed(2)+
       ', v='+e.point[1].toFixed(2)+' · piso '+e.floorZ.toFixed(2)+' m · '+
       e.visits.map(v=>v.pathId+' '+v.distance.toFixed(2)+' m ('+v.kind+')').join(', ')).join('\n') || 'Nenhuma exceção.';
-    for(const k of ['overlap','sections','flat','coverage','exceptions','pilot']) {
+    for(const k of ['overlap','sections','flat','coverage','lighting','exceptions','pilot']) {
       const box=$('approve-'+k);
       const expected=k==='pilot'?pilotKey(key,state.items):k==='exceptions'?plan.key:key;
       box.checked=state.approvals[k]===expected;
@@ -148,6 +152,7 @@ export async function mountReview(data,layout,onChange,registration) {
         if(!overlapOK) {box.checked=false;delete state.approvals.overlap;}
       }
       if(k==='pilot') box.disabled=!state.pilotComplete || state.pilotGenerated!==pilotKey(key,state.items);
+      if(k==='lighting') {box.disabled=!validLighting(state.lighting);if(box.disabled) delete state.approvals.lighting;}
       if(k==='exceptions') {
         box.disabled=!plan.measured || !plan.connected;
         if(!plan.measured || !plan.connected || !box.checked) delete state.approvals.exceptions;
@@ -169,7 +174,7 @@ export async function mountReview(data,layout,onChange,registration) {
   function sceneComplete() {return features.every(f=>itemReady(f,state.items[f.id],data.coordinateSystem,state.toleranceMeters));}
   function pilotAllowed() {
     const plan=stationPlan(key,features,state.items,data.coordinateSystem);
-    return overlapAllowed() && ['overlap','sections','flat','coverage'].every(k=>state.approvals[k]===key) &&
+    return overlapAllowed() && validLighting(state.lighting) && ['overlap','sections','flat','coverage','lighting'].every(k=>state.approvals[k]===key) &&
       plan.measured && plan.connected && plan.key===state.approvals.exceptions &&
       ['BASE-001','FUN-001'].every(id=>itemReady(features.find(f=>f.id===id),state.items[id],data.coordinateSystem));
   }
@@ -261,7 +266,12 @@ export async function mountReview(data,layout,onChange,registration) {
   $('scaleEvidence').onchange=()=>{
     state.scaleEvidence=$('scaleEvidence').value.trim();delete state.approvals.overlap;update();
   };
-  for(const k of ['overlap','sections','flat','coverage','exceptions','pilot']) $('approve-'+k).onchange=()=>{
+  for(const id of ['sunAzimuth','sunAltitude']) $(id).onchange=()=>{
+    const a=$('sunAzimuth').value,h=$('sunAltitude').value;
+    state.lighting={azimuth:a===''?null:Number(a),altitude:h===''?null:Number(h)};
+    delete state.approvals.lighting;update();
+  };
+  for(const k of ['overlap','sections','flat','coverage','lighting','exceptions','pilot']) $('approve-'+k).onchange=()=>{
     const box=$('approve-'+k);
     if(box.checked) state.approvals[k]=k==='pilot'?pilotKey(key,state.items):
       k==='exceptions'?stationPlan(key,features,state.items,data.coordinateSystem).key:key;
@@ -275,6 +285,54 @@ export async function mountReview(data,layout,onChange,registration) {
       metersPerPixel,northYawDegrees,coordinateSystem:'ENU local',bands:metricSections(features,data.coordinateSystem,state.bandMeters),
       origin:localCoordinates(origin,origin,metersPerPixel,northYawDegrees)});
   };
+  const ortho=$('orthoDialog'),orthoCanvas=$('orthoCanvas'),og=orthoCanvas.getContext('2d');
+  function referenceFor(f,r) {
+    return f.shape==='base'?null:['symbol','line'].includes(f.shape)?
+      (validOutline(r?.outline,data.coordinateSystem)?outlineFeature(r.outline):null):f;
+  }
+  function deviationRow(f) {
+    const r=state.items[f.id],ref=referenceFor(f,r),mesh=r?.mesh;
+    const deviation=ref && validMesh(mesh,data.coordinateSystem)?projectionDeviation(ref,mesh,data.coordinateSystem.metersPerPixel):null;
+    return {id:f.id,name:f.name,kind:f.kind,approved:!!r?.approved,deviationMeters:deviation,
+      status:deviation===null?'sem comparação':deviation<=state.toleranceMeters?'dentro da tolerância':'fora da tolerância'};
+  }
+  function drawOrtho() {
+    const w=data.coordinateSystem.width,h=data.coordinateSystem.height;
+    if(orthoCanvas.width!==w || orthoCanvas.height!==h) {orthoCanvas.width=w;orthoCanvas.height=h;}
+    og.clearRect(0,0,w,h);if(plan.complete && plan.naturalWidth) og.drawImage(plan,0,0,w,h);
+    const id=$('orthoItem').value,shown=id==='all'?features:features.filter(f=>f.id===id);
+    const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mg=mask.getContext('2d');mg.fillStyle='#ff20c6';
+    for(const f of shown) {
+      if(id==='all' && f.kind==='base') continue;
+      const m=state.items[f.id]?.mesh;if(!validMesh(m,data.coordinateSystem)) continue;
+      for(const tri of m.triangles) {
+        const p=tri.map(i=>m.vertices[i]);mg.beginPath();mg.moveTo(p[0][0],p[0][1]);
+        mg.lineTo(p[1][0],p[1][1]);mg.lineTo(p[2][0],p[2][1]);mg.closePath();mg.fill();
+      }
+    }
+    og.save();og.globalAlpha=Number($('orthoOpacity').value)/100;og.drawImage(mask,0,0);og.restore();og.strokeStyle='#ffe342';og.lineWidth=2;
+    if(id!=='all') {
+      const f=shown[0],ref=f && referenceFor(f,state.items[f.id]);
+      if(ref) for(const ring of ref.rings || [ref.points]) {
+        og.beginPath();ring.forEach(([u,v],i)=>i?og.lineTo(u,v):og.moveTo(u,v));og.closePath();og.stroke();
+      }
+      const row=f && deviationRow(f);
+      $('orthoStatus').textContent=row?row.id+' · '+row.status+(row.deviationMeters===null?'':' · '+row.deviationMeters.toFixed(3)+' m'):'Sem elemento.';
+    } else $('orthoStatus').textContent='Magenta indica a projeção das malhas disponíveis. O terreno base fica oculto nesta visão geral.';
+  }
+  $('openOrthographic').onclick=()=>{
+    const list=$('orthoItem');list.replaceChildren(new Option('Todos os elementos','all'));
+    for(const f of features) list.append(new Option(f.id+' · '+f.name,f.id));
+    list.value=current().id;drawOrtho();ortho.showModal();
+  };
+  $('closeOrtho').onclick=()=>ortho.close();
+  $('orthoItem').onchange=$('orthoOpacity').oninput=drawOrtho;
+  $('orthoReport').onclick=()=>download('magic-vale-desvios.json',{estimated:true,toleranceMeters:state.toleranceMeters,
+    method:'Distância amostrada entre projeção das malhas e contornos de referência',elements:features.map(deviationRow)});
+  $('orthoPng').onclick=()=>orthoCanvas.toBlob(blob=>{
+    if(!blob) return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='magic-vale-projecao.png';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  },'image/png');
   $('reviewExport').onclick=()=>download('magic-vale-revisao.json',{...state,layout,key});
   $('reviewImport').onchange=async()=>{
     const file=$('reviewImport').files[0];if(!file) return;
@@ -282,7 +340,8 @@ export async function mountReview(data,layout,onChange,registration) {
       const incoming=JSON.parse(await file.text());
       if(incoming.version!==1 || incoming.layout!==layout || !incoming.items || !incoming.approvals ||
         !(incoming.bandMeters>=0.1 && incoming.bandMeters<=20)) throw new Error('Revisão incompatível.');
-      state={version:1,bandMeters:incoming.bandMeters,toleranceMeters:incoming.toleranceMeters || 2*data.coordinateSystem.metersPerPixel,items:incoming.items,approvals:{}};
+      state={version:1,bandMeters:incoming.bandMeters,toleranceMeters:incoming.toleranceMeters || 2*data.coordinateSystem.metersPerPixel,
+        lighting:validLighting(incoming.lighting)?incoming.lighting:null,items:incoming.items,approvals:{}};
       for(const r of Object.values(state.items)) r.approved=false;
       // Imported approvals require a new local review.
       notify();showItem();stages();await save();

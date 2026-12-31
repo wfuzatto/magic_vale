@@ -46,6 +46,13 @@ try {
   await page.locator('#reviewNotes').fill('Referência sintética de teste.');
   await page.locator('#reviewApproveItem').check();
   assert.ok(await page.locator('#reviewApproveItem').isChecked());
+  await page.locator('#openOrthographic').click();
+  assert.match(await page.locator('#orthoStatus').textContent(),/dentro da tolerância/);
+  const report=page.waitForEvent('download');await page.locator('#orthoReport').click();
+  assert.match((await report).suggestedFilename(),/desvios.json$/);
+  const projection=page.waitForEvent('download');await page.locator('#orthoPng').click();
+  assert.match((await projection).suggestedFilename(),/projecao.png$/);
+  await page.locator('#closeOrtho').click();
   const rendered=await page.evaluate(async()=>{
     const {buildReviewedMesh}=await import('./assets/js/mesh-builder.js');
     const {createScene}=await import('./assets/js/technical-scene.js');
@@ -142,8 +149,10 @@ try {
   await page.locator('#closeEditor').click();
   await page.locator('#startWalk').click();
   await page.locator('#scene canvas').waitFor({state:'visible',timeout:30000});
-  await page.locator('.hotspot').first().waitFor({state:'visible',timeout:30000});
-  await page.locator('.hotspot').first().click();
+  await page.locator('#routeButtons button').first().waitFor({state:'visible',timeout:30000});
+  const mobileBefore=await page.locator('#pointDetails').textContent();
+  await page.locator('#routeButtons button').first().click();
+  assert.notEqual(await page.locator('#pointDetails').textContent(),mobileBefore);
   await page.locator('#backMap').click();
   await page.locator('.layout-link').click();
   await page.locator('#loading').waitFor({state:'hidden'});

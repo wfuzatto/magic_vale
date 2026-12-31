@@ -1,5 +1,11 @@
 import * as THREE from '../vendor/three.module.js';
-import {validMesh} from './review-data.js';
+import {validMesh,validLighting} from './review-data.js';
+import {sectionMesh} from './section-mesh.js';
+
+export function sunDirection(northYawDegrees,lighting) {
+  const theta=(northYawDegrees-lighting.azimuth)*Math.PI/180,alt=lighting.altitude*Math.PI/180;
+  return [Math.sin(theta)*Math.cos(alt),Math.sin(alt),Math.cos(theta)*Math.cos(alt)];
+}
 
 // The technical view never synthesizes facades, rides, trees or heights.
 // Only meshes supplied and approved in the review are rendered above the plan.
@@ -7,6 +13,8 @@ export function createScene(container,data,onMove) {
   const {width,height,metersPerPixel:scale,cameraHeight}=data.coordinateSystem;
   const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   renderer.outputColorSpace=THREE.SRGBColorSpace;container.append(renderer.domElement);
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x89989c);
   const manager=new THREE.LoadingManager(),errors=[];
@@ -42,8 +50,16 @@ export function createScene(container,data,onMove) {
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(width*scale,height*scale),
     new THREE.MeshStandardMaterial({map:texture,roughness:1}));
   ground.rotation.x=-Math.PI/2;if(!baseApproved) scene.add(ground);
+  ground.receiveShadow=true;
   scene.add(new THREE.HemisphereLight(0xffffff,0x999999,2));
-  const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(-50,100,40);scene.add(light);
+  const light=new THREE.DirectionalLight(0xffffff,2),extent=Math.hypot(width,height)*scale/2+20,range=extent*3;
+  if(validLighting(data.lighting)) {
+    const d=sunDirection(data.coordinateSystem.northYawDegrees,data.lighting);light.position.set(...d).multiplyScalar(range);
+  } else light.position.set(-50,100,40).normalize().multiplyScalar(range);
+  light.castShadow=true;light.shadow.mapSize.set(2048,2048);
+  Object.assign(light.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:0.5,far:range+extent*2});
+  light.shadow.camera.updateProjectionMatrix();light.shadow.bias=-0.00015;light.shadow.normalBias=0.03;
+  scene.add(light);scene.add(light.target);
   const loader=new THREE.TextureLoader(manager);
   const environment=data.reviewItems?.['FUN-001'];
   if(environment?.approved && /^data:image\/(png|jpeg|webp);base64,/.test(environment.image || '')) {
@@ -52,13 +68,20 @@ export function createScene(container,data,onMove) {
   }
   for(const item of Object.values(data.reviewItems || {})) {
     if(!item.approved || !validMesh(item.mesh,data.coordinateSystem)) continue;
-    const m=item.mesh,positions=[];
+    let m=item.mesh;const positions=[];
     for(const [u,v,z] of m.vertices) {const p=world([u,v],z);positions.push(p.x,p.y,p.z);}
-    const g=new THREE.BufferGeometry();
+    let g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     g.setIndex(m.triangles.flat());
     if(m.uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(m.uv.flat(),2));
     g.computeVertexNormals();
+    const sliced=sectionMesh(m,data.coordinateSystem,data.sectionBandMeters || 1,g.getAttribute('normal').array);
+    g.dispose();m=sliced.mesh;g=new THREE.BufferGeometry();
+    const cutPositions=[];
+    for(const [u,v,z] of m.vertices) {const p=world([u,v],z);cutPositions.push(p.x,p.y,p.z);}
+    g.setAttribute('position',new THREE.Float32BufferAttribute(cutPositions,3));
+    g.setAttribute('normal',new THREE.BufferAttribute(sliced.normals,3));g.setIndex(m.triangles.flat());
+    if(m.uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(m.uv.flat(),2));
     const makeMaterial=source=>{
       const material=new THREE.MeshStandardMaterial({color:source.texture?0xffffff:(/^#[0-9a-f]{6}$/i.test(source.color || '')?source.color:0x888888),side:THREE.DoubleSide});
       if(source.texture) {material.map=loader.load(source.texture,render);material.map.colorSpace=THREE.SRGBColorSpace;}
@@ -69,8 +92,8 @@ export function createScene(container,data,onMove) {
       for(let i=1;i<=m.materialIndices.length;i++) if(i===m.materialIndices.length || m.materialIndices[i]!==m.materialIndices[start]) {
         g.addGroup(start*3,(i-start)*3,m.materialIndices[start]);start=i;
       }
-      scene.add(new THREE.Mesh(g,m.materials.map(makeMaterial)));
-    } else scene.add(new THREE.Mesh(g,makeMaterial(m)));
+      const object=new THREE.Mesh(g,m.materials.map(makeMaterial));object.castShadow=object.receiveShadow=true;scene.add(object);
+    } else {const object=new THREE.Mesh(g,makeMaterial(m));object.castShadow=object.receiveShadow=true;scene.add(object);}
   }
   manager.itemEnd('scene');
   function render() {
@@ -95,6 +118,13 @@ export function createScene(container,data,onMove) {
     const v=world(point,y).project(camera);
     return {x:(v.x+1)/2*container.clientWidth,y:(1-v.y)/2*container.clientHeight,
       visible:v.z>-1 && v.z<1 && Math.abs(v.x)<0.95 && Math.abs(v.y)<0.9};
+  }
+  function canSee(point,z) {
+    const target=world(point,z),direction=target.clone().sub(camera.position),length=direction.length();
+    if(length<0.1) return false;
+    scene.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster(camera.position,direction.normalize(),0.08,Math.max(0.08,length-0.08));
+    return ray.intersectObjects(scene.children,true).length===0;
   }
   async function panoramaBlob(technical=true) {
     if(!await ready) throw new Error('Falha ao carregar referências da cena.');
@@ -133,7 +163,7 @@ export function createScene(container,data,onMove) {
     }
   }
   const observer=new ResizeObserver(resize);observer.observe(container);resize();
-  return {move,look,resize,project,panoramaBlob,canvas:renderer.domElement,get yaw(){return yaw;},get pitch(){return pitch;},
+  return {move,look,resize,project,canSee,panoramaBlob,canvas:renderer.domElement,get yaw(){return yaw;},get pitch(){return pitch;},
     dispose() {
       disposed=true;observer.disconnect();cancelAnimationFrame(frame);
       const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -141,6 +171,6 @@ export function createScene(container,data,onMove) {
       for(const m of materials) {for(const v of Object.values(m)) if(v?.isTexture) textures.add(v);m.dispose();}
       if(scene.background?.isTexture) textures.add(scene.background);
       for(const g of geometries) g.dispose();for(const t of textures) t.dispose();
-      renderer.dispose();renderer.domElement.remove();
+      light.shadow.map?.dispose();renderer.dispose();renderer.domElement.remove();
     }};
 }

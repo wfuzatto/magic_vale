@@ -44,12 +44,16 @@ test('projeção, dados de malha e bloqueio de produção',()=>{
   assert.equal(itemReady(feature,{approved:true,notes:'confirmado',mesh:{...mesh,vertices:[[0,0,0],[8,0,0],[8,8,0],[0,8,0]]}},system,0.1),false);
   const path={id:'CAM',kind:'caminho',shape:'line',points:[[20,20],[30,20]]},features=[feature,path];
   const key=contextKey({coordinateSystem:system},features),review={items:{CON:{approved:true,notes:'confirmado',mesh},
-    CAM:{approved:true,notes:'confirmado',width:2,elevations:[0,0],outline:[[19,19],[31,19],[31,21],[19,21]]}},approvals:{overlap:key,sections:key,flat:key,coverage:key}};
+    CAM:{approved:true,notes:'confirmado',width:2,elevations:[0,0],outline:[[19,19],[31,19],[31,21],[19,21]]}},
+    lighting:{azimuth:90,altitude:45},approvals:{overlap:key,sections:key,flat:key,coverage:key,lighting:key}};
   assert.equal(productionReady(review,key,features,system),false);
   review.approvals.exceptions=stationPlan(key,features,review.items,system).key;
   review.approvals.pilot=pilotKey(key,review.items);
   review.pilotComplete=true;
   assert.equal(productionReady(review,key,features,system),true);
+  review.lighting={azimuth:90,altitude:0};
+  assert.equal(productionReady(review,key,features,system),false);
+  review.lighting={azimuth:90,altitude:45};
   review.items.CON.notes='alterado';
   assert.equal(productionReady(review,key,features,system),false);
 });

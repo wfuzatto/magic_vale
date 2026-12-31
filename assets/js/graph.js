@@ -26,7 +26,42 @@ export function samplePath(points, scale, spacing, elevations=null) {
 }
 
 export function buildGraph(paths, scale, spacing) {
-  const nodes = [], edges = [], index = new Map();
+  const nodes = [], edges = [], routes = {}, index = new Map();
+  const metrics=paths.map(path=>{
+    const z=Array.isArray(path.elevations) && path.elevations.length===path.points.length && path.elevations.every(Number.isFinite)
+      ?path.elevations:path.points.map(()=>0);
+    const offsets=[0];
+    for(let i=1;i<path.points.length;i++) offsets.push(offsets[i-1]+Math.hypot(distance(path.points[i-1],path.points[i],scale),z[i]-z[i-1]));
+    return {z,offsets,junctions:[]};
+  });
+  // Split crossings at their true position only when the two floor levels agree.
+  // Collinear overlaps are split at their endpoints as well.
+  const segments=paths.flatMap((path,k)=>path.points.slice(1).map((b,i)=>({k,i,a:path.points[i],b})));
+  const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+  const add=(s,t,q,z)=>{
+    const m=metrics[s.k],offset=m.offsets[s.i]+t*(m.offsets[s.i+1]-m.offsets[s.i]);
+    m.junctions.push({point:q,z,offset,kind:'junction'});
+  };
+  const hit=(a,t,b,u)=>{
+    if(!Number.isFinite(t) || !Number.isFinite(u) || t< -1e-8 || t>1+1e-8 || u< -1e-8 || u>1+1e-8) return;
+    t=Math.max(0,Math.min(1,t));u=Math.max(0,Math.min(1,u));
+    const za=metrics[a.k].z,zb=metrics[b.k].z;
+    const z1=za[a.i]+t*(za[a.i+1]-za[a.i]),z2=zb[b.i]+u*(zb[b.i+1]-zb[b.i]);
+    if(Math.abs(z1-z2)>1e-5) return;
+    const q=[a.a[0]+t*(a.b[0]-a.a[0]),a.a[1]+t*(a.b[1]-a.a[1])],z=(z1+z2)/2;
+    add(a,t,q,z);add(b,u,q,z);
+  };
+  for(let i=0;i<segments.length;i++) for(let j=i+1;j<segments.length;j++) {
+    const a=segments[i],b=segments[j];if(a.k===b.k && Math.abs(a.i-b.i)<=1) continue;
+    const r=sub(a.b,a.a),s=sub(b.b,b.a),d=sub(b.a,a.a),den=cross(r,s);
+    if(Math.abs(den)>1e-9) hit(a,cross(d,s)/den,b,cross(d,r)/den);
+    else if(Math.abs(cross(d,r))<1e-8) {
+      const param=(p,x,v)=>{const n=v[0]**2+v[1]**2;return n?((p[0]-x[0])*v[0]+(p[1]-x[1])*v[1])/n:NaN;};
+      for(const t of [0,1]) hit(a,t,b,param(t?a.b:a.a,b.a,s));
+      for(const u of [0,1]) hit(a,param(u?b.b:b.a,a.a,r),b,u);
+    }
+  }
   function nodeAt(point,z=0) {
     const key = [...point,z].map(v => v.toFixed(5)).join(',');
     if (!index.has(key)) {
@@ -42,26 +77,48 @@ export function buildGraph(paths, scale, spacing) {
     const hasZ=Array.isArray(elevations) && elevations.length===path.points.length && elevations.every(Number.isFinite);
     const samples=samplePath(path.points,scale,spacing,elevations).map(s=>({...s,
       kind:Math.abs(s.offset/spacing-Math.round(s.offset/spacing))<1e-6?'regular':'end'}));
-    let offset=0;
-    for(let i=1;i<path.points.length-1;i++) {
-      offset+=Math.hypot(distance(path.points[i-1],path.points[i],scale),hasZ?elevations[i]-elevations[i-1]:0);
-      const p=path.points[i];
-      if(paths.some(other=>other!==path && other.points.some(q=>distance(p,q)<1e-6)) &&
-        !samples.some(s=>Math.abs(s.offset-offset)<1e-6)) samples.push({point:[...p],offset,kind:'junction',
-          ...(hasZ?{z:elevations[i]}:{})});
+    const metric=metrics[pathIndex];
+    for(const junction of metric.junctions) {
+      const existing=samples.find(s=>Math.abs(s.offset-junction.offset)<1e-6);
+      if(existing) {existing.point=junction.point;existing.z=junction.z;}
+      else samples.push({...junction});
     }
     samples.sort((a,b)=>a.offset-b.offset);
-    let previous=null;
+    let previous=null,previousSample=null;
     for(const sample of samples) {
       const id=nodeAt(sample.point,sample.z || 0);
       nodes[id].visits.push({pathId:path.id || 'P-'+(pathIndex+1),distance:sample.offset,kind:sample.kind});
       if(previous!==null && id!==previous && !nodes[previous].neighbors.includes(id)) {
         nodes[previous].neighbors.push(id);nodes[id].neighbors.push(previous);edges.push([previous,id]);
+        const route=[[...previousSample.point,previousSample.z || 0]];
+        for(let i=1;i<path.points.length-1;i++) if(metric.offsets[i]>previousSample.offset+1e-7 && metric.offsets[i]<sample.offset-1e-7)
+          route.push([...path.points[i],metric.z[i]]);
+        route.push([...sample.point,sample.z || 0]);
+        routes[previous+':'+id]=route;routes[id+':'+previous]=[...route].reverse();
       }
-      previous=id;
+      previous=id;previousSample=sample;
     }
   }
-  return { nodes, edges };
+  return { nodes, edges, routes };
+}
+
+// Place navigation markers on the first walked segment, including around bends.
+export function routeMarker(graph,from,to,scale,meters=2) {
+  const route=graph.routes?.[from+':'+to];if(!route || route.length<2) return null;
+  let remaining=meters;
+  for(let i=1;i<route.length;i++) {
+    const a=route[i-1],b=route[i],length=Math.hypot(distance(a,b,scale),b[2]-a[2]);
+    if(!length) continue;
+    // Never put a marker beyond the first change of direction.
+    const t=Math.min(1,remaining/length);
+    return {point:[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])],z:a[2]+t*(b[2]-a[2]),
+      heading:bearing(a,b)};
+  }
+  return null;
+}
+export function arrivalBearing(graph,from,to) {
+  const route=graph.routes?.[from+':'+to];
+  return route?.length>=2?bearing(route.at(-2),route.at(-1)):bearing(graph.nodes[from].point,graph.nodes[to].point);
 }
 
 export function nearestNode(nodes, point) {

@@ -6,6 +6,8 @@
 - Os testes de geração verificam superfícies com vazios, cotas por vértice, materiais por face e rejeição de dados incompletos. O smoke também gera e aprova um volume sintético no navegador.
 - `npm run smoke` verifica carregamento, zoom, revisão, cortes exportados, ensaio de encaixe, edição, calibração, aprovação da prévia plana, navegação e bloqueio de produção. Inclui desktop e celular.
 - `npm run batch-smoke` cria dados sintéticos apenas no navegador de teste. Verifica o piloto, sua aprovação e a exportação de produção. Os dados sintéticos não fazem parte do pacote de implantação.
+- `npm run published-smoke` exige uma exportação de produção extraída em `assets/tour/`. Verifica a visita publicada, giro, avanço, retorno ao mapa e celular. Um gráfico equiretangular conhecido verifica a orientação vertical e horizontal. Uma cena sintética verifica também a orientação e a emenda da exportação.
+- A comparação ortográfica permite salvar a sobreposição e exportar os desvios amostrados por elemento. A direção solar precisa de aprovação para o piloto e a produção.
 - `php -l index.php` verifica a sintaxe PHP.
 
 ## Execução local
@@ -15,6 +17,8 @@ Os testes foram executados com Node.js, Chrome e Apache/PHP do XAMPP em configur
 ## Limites da verificação
 
 A validação sintética prova o funcionamento do fluxo, incluindo as travas. Ela não comprova a fidelidade de volumes ainda não fornecidos. A escala, os cortes externos, as bases ocultas, as cotas, os materiais, os percursos e o piloto real continuam sujeitos à revisão do responsável.
+
+A exportação sintética também foi extraída em uma instalação Apache separada e aberta como passeio publicado. Foram verificados os 44 panoramas do ZIP, o giro da visão, a navegação e a sincronização do mapa.
 
 O contorno aproximado e o ajuste visual inicial apresentam conflito com o limite da captura. A busca de encaixe é numérica e pode reduzir a escala. O tamanho real deve ser confirmado por medida independente. O cálculo de área usa os contornos traçados e a escala estimada da captura.
 

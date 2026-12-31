@@ -40,10 +40,11 @@ export async function seedReview() {
     }
     items[f.id]=r;
   }
-  const settings={bandMeters:1,toleranceMeters:2,scaleEvidence:'Referência sintética de QA',registration:readRegistration()};
+  const settings={bandMeters:1,toleranceMeters:2,scaleEvidence:'Referência sintética de QA',
+    lighting:{azimuth:90,altitude:45},registration:readRegistration()};
   const key=contextKey(data,features,{...settings,outline,cuts:await get('plan-cuts.json'),sources:await sourceFingerprint()});
   const state={version:1,...settings,items,itemContext:key,
-    approvals:{overlap:key,sections:key,flat:key,coverage:key,exceptions:stationPlan(key,features,items,data.coordinateSystem).key}};
+    approvals:{overlap:key,sections:key,flat:key,coverage:key,lighting:key,exceptions:stationPlan(key,features,items,data.coordinateSystem).key}};
   delete state.registration;
   await new Promise((resolve,reject)=>{
     const r=indexedDB.open('magic-vale-review',1);
