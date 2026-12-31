@@ -2,6 +2,8 @@
 
 Aplicação PHP e JavaScript para consultar a planta, conferir o encaixe no terreno e preparar um passeio 360° a partir de uma única cena. A planta original é a referência de desenho. A imagem corrigida é uma referência visual de posicionamento e permanece disponível na abertura.
 
+A página inicial abre a planta original. A referência corrigida pode ser consultada pelo link lateral ou por `?layout=implantation`. Em **Sobrepor no terreno**, a planta original é exibida sobre a captura do Google Earth.
+
 ## Estado da implantação
 
 Os contornos cadastrados, as regiões extraídas das imagens e os caminhos são aproximações para revisão. As alturas não fornecidas permanecem pendentes. A vista técnica projeta a planta no piso e mostra volumes apenas a partir de malhas fornecidas e aprovadas. O panorama técnico recebe uma marca visível. A produção fica bloqueada enquanto houver pendências.
@@ -13,6 +15,8 @@ A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamen
 **Encaixar no limite** calcula uma escala viável e um limite superior numérico para a maior escala uniforme, mantendo o norte fixo. A busca subdivide o espaço de translação e escala e usa a distância assinada ao limite para descartar regiões impossíveis. A diferença é informada na interface e na exportação. Se o limite de busca for atingido, a interface informa a diferença restante. Os limites se referem aos polígonos traçados e à escala estimada da captura, sujeitos à precisão numérica e à revisão dos contornos.
 
 **Propor posições nesta escala** apresenta até quatro translações válidas, com contornos tracejados para comparação. A busca amostra posições e verifica as bordas completas de cada opção. A lista pode omitir opções entre pontos da grade.
+
+Quando um rumo real é informado em **Medir e calibrar**, a sobreposição usa esse norte da planta e mantém o norte estimado da captura. O tamanho de referência permanece constante ao mudar o rumo, deixando visíveis eventuais conflitos com a imagem corrigida.
 
 Em **Conferir encaixe no terreno → Conferir levantamento KML, KMZ ou coordenadas**, importe o contorno WGS84 e associe os vértices aos pontos A–J da captura. O cálculo usa uma projeção local leste/norte e uma transformação de similaridade para mostrar escala, rumo e resíduos. O contorno estimado aparece em ciano. O relatório pode ser exportado em JSON. A leitura ocorre no navegador e ignora altitudes KML. O resultado é diagnóstico e não altera o norte, a planta ou as aprovações. Confira a correspondência dos pontos e solicite cotas de levantamento separadamente. Arquivos KMZ exigem suporte a descompressão no navegador.
 

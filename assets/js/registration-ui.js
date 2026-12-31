@@ -3,12 +3,21 @@ import {captureDiagnostics} from './capture-calibration.js';
 import {referenceCalibration} from './reference-calibration.js';
 import {fitViewport,screenToWorld} from './map-viewport.js';
 import {mountSurvey} from './survey-ui.js';
+import {registrationNorth,readRegistration} from './overlay.js';
 
 const $=id=>document.getElementById(id), dialog=$('registrationDialog');
 const canvas=$('registrationCanvas'), ctx=canvas.getContext('2d'), sourceCanvas=$('sourceCanvas');
 let images,outline,access=[],cuts=[],initial,transform,viewport,drag,matching=false,pairs=[],pending=null,northDegrees=15;
-let fitWorker=null,fitResult=null,alternatives=[];
+let fitWorker=null,fitResult=null,alternatives=[],referenceReport=null;
 const survey=mountSurvey(()=>fitView());
+function showReferenceMetrics() {
+  if(!referenceReport) return;
+  const r=referenceReport;
+  $('referenceMetrics').textContent='Referência medida por correspondências visuais: '+r.plan.inliers+
+    ' pontos consistentes, desvio RMS '+r.plan.errors.rmse.toFixed(2)+' px da captura no ajuste de 15°. Rotação visual livre '+
+    r.plan.unconstrainedRotationDegrees.toFixed(2)+'°. Rotação atual com norte alinhado '+northDegrees.toFixed(2)+
+    '°. A escala física ainda precisa de medida real.';
+}
 function showCaptureDiagnostics() {
   const d=captureDiagnostics(),root=$('captureDiagnostics'),table=document.createElement('table');
   const row=values=>{const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td);}table.append(tr);};
@@ -151,7 +160,13 @@ function hint() {
 }
 $('registration').onclick=async()=>{
   dialog.showModal();
-  if(images) {draw();return;}
+  if(images) {
+    const north=registrationNorth();
+    if(Math.abs(north-northDegrees)>0.01) {
+      northDegrees=north;initial=defaultRegistration(northDegrees);transform=readRegistration();showReferenceMetrics();syncScale();fitView();
+    } else draw();
+    return;
+  }
   $('registrationResult').textContent='Carregando imagens…';
   try {
     const [earth,reference,plan,original,response,accessResponse,cutResponse,registrationResponse]=await Promise.all([
@@ -163,11 +178,10 @@ $('registration').onclick=async()=>{
     if(!response.ok) throw new Error();
     if(!accessResponse.ok || !cutResponse.ok) throw new Error();
     outline=await response.json();access=await accessResponse.json();cuts=await cutResponse.json();images={earth,reference,plan,original};
+    northDegrees=registrationNorth();
     if(registrationResponse.ok) {
       const r=await registrationResponse.json();
-      $('referenceMetrics').textContent='Referência medida por correspondências visuais: '+r.plan.inliers+
-        ' pontos consistentes, desvio RMS '+r.plan.errors.rmse.toFixed(2)+' px da captura. Rotação visual livre '+
-        r.plan.unconstrainedRotationDegrees.toFixed(2)+'°, norte fixado em 15° na estimativa. A escala física ainda precisa de medida real.';
+      referenceReport=r;showReferenceMetrics();
       $('referenceRegions').textContent=r.plan.regions.map(v=>'Coluna '+v.column+', faixa '+v.row+' · '+v.matches+
         ' pontos · RMS '+v.rmse.toFixed(2)+' px · P95 '+v.p95.toFixed(2)+' px').join('\n')+
         '\nDesvios em pixels da captura original, apenas para correspondências consistentes.';
@@ -176,16 +190,7 @@ $('registration').onclick=async()=>{
       const option=document.createElement('option');option.value=f.id;option.textContent=f.id+' · '+f.name;
       $('registrationFocus').append(option);
     }
-    try {
-      const saved=JSON.parse(localStorage.getItem('magic-vale-calibration-v1'));
-      if(Number.isFinite(saved?.northYawDegrees)) northDegrees=180+saved.northYawDegrees;
-    } catch {}
-    initial=defaultRegistration(northDegrees);transform={...initial};
-    try {
-      const saved=JSON.parse(localStorage.getItem('magic-vale-registration-v1'));
-      if(saved && [saved.x,saved.y,saved.scale,saved.northDegrees].every(Number.isFinite) &&
-        saved.scale>0 && Math.abs(saved.northDegrees-northDegrees)<0.01) transform=saved;
-    } catch {}
+    initial=defaultRegistration(northDegrees);transform=readRegistration();
     syncScale();fitView();
   } catch { $('registrationResult').textContent='Não foi possível carregar a sobreposição.'; }
 };

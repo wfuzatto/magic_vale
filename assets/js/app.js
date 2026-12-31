@@ -362,7 +362,7 @@ if(originalLayout) {
     if(!overlayTransform) return;
     const scale=registrationScale(overlayTransform);
     if(scale<0.01 || scale>10) return;
-    applyCalibration({metersPerPixel:scale,northYawDegrees:-180});
+    applyCalibration({metersPerPixel:scale,northYawDegrees:data.coordinateSystem.northYawDegrees});
     refreshOverlay();drawMap();
   };
   $('registrationDialog').addEventListener('close',()=>{
@@ -391,13 +391,13 @@ function openCalibration() {
 function applyCalibration(settings, persist=true) {
   const oldPoint=selected?.point;
   Object.assign(data.coordinateSystem,settings);
-  if(review) {review.refresh();syncReview(review.state());}
-  graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
-  if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
   try {
     if(persist) localStorage.setItem(calibrationKey,JSON.stringify(settings));
     else localStorage.removeItem(calibrationKey);
   } catch {}
+  if(review) {review.refresh();syncReview(review.state());}
+  graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
+  if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
   measuring=false;measurePoints=[];updateMeasureHint();
   $('calibrationStatus').textContent=persist ? 'Escala calibrada neste navegador.' : 'Escala estimada.';
   if(originalLayout && overlayTransform) refreshOverlay();

@@ -31,6 +31,7 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 .published-tour .layout-link,.published-tour #original,.published-tour #registration,
 .published-tour #editGeometry,.published-tour #reviewOpen,.published-tour #measure,
 .published-tour .panel .notice,.published-tour #showOverlay,.published-tour #overlayTools{display:none!important}
+.published-tour #overlayToggle{display:none!important}
 .walk-help{pointer-events:none}
 #orthoDialog{width:min(1000px,96vw)}
 #orthoDialog label{display:grid;gap:5px;margin:8px 0}

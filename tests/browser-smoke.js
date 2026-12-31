@@ -18,6 +18,11 @@ page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' +
 try {
   const url = process.env.BASE_URL || 'http://127.0.0.1:8765/';
   await page.goto(url);
+  await page.locator('#loading').waitFor({state:'hidden'});
+  assert.equal(await page.locator('body').getAttribute('data-layout'),'original');
+  assert.ok(await page.locator('#showOverlay').isVisible());
+  const referenceUrl=new URL(url);referenceUrl.searchParams.set('layout','implantation');
+  await page.goto(referenceUrl.href);
   assert.match(await page.title(), /Magic Vale.*Mapa e passeio/);
   await page.locator('#loading').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#places button').count(), 6);
@@ -183,6 +188,24 @@ try {
   await page.locator('#backMap').click();
   await page.locator('.layout-link').click();
   await page.locator('#loading').waitFor({state:'hidden'});
+  await page.goto(url);await page.setViewportSize({width:1440,height:900});
+  await page.locator('#loading').waitFor({state:'hidden'});
+  await page.locator('#measure').click();
+  const originalBox=await page.locator('#mapCanvas').boundingBox();
+  await page.mouse.click(originalBox.x+originalBox.width*0.3,originalBox.y+originalBox.height*0.45);
+  await page.mouse.click(originalBox.x+originalBox.width*0.6,originalBox.y+originalBox.height*0.45);
+  await page.locator('#realDistance').fill('100');await page.locator('#trueHeading').fill('110');
+  await page.locator('#calibrationForm button[type=submit]').click();
+  const beforeNorth=await page.evaluate(()=>JSON.parse(localStorage.getItem('magic-vale-calibration-v1-original')).northYawDegrees);
+  await page.locator('#showOverlay').check();await page.locator('#overlayTools').waitFor({state:'visible'});
+  await page.locator('#useOverlayScale').click();
+  const alignment=await page.evaluate(async()=>{
+    const {readRegistration,planRotationForNorth}=await import('./assets/js/overlay.js');
+    const yaw=JSON.parse(localStorage.getItem('magic-vale-calibration-v1-original')).northYawDegrees;
+    return {yaw,actual:readRegistration().northDegrees,expected:planRotationForNorth(yaw)};
+  });
+  assert.equal(alignment.yaw,beforeNorth);assert.equal(alignment.actual,alignment.expected);
+  await page.locator('#registration').click();await page.locator('#closeRegistration').click();
   assert.deepEqual(errors, []);
   console.log('Smoke web concluído em desktop e celular.');
 } finally { await browser.close(); }

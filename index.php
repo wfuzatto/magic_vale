@@ -3,7 +3,7 @@ declare(strict_types=1);
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-$originalLayout = ($_GET['layout'] ?? '') === 'original';
+$originalLayout = ($_GET['layout'] ?? '') !== 'implantation';
 ?>
 <!doctype html>
 <html lang="pt-BR">
@@ -36,7 +36,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
           <label><input type="checkbox" id="showPaths" checked> Percursos</label>
           <label><input type="checkbox" id="showSections"> Faixas métricas</label>
           <?php if ($originalLayout): ?>
-          <label><input type="checkbox" id="showOverlay"> Sobrepor no terreno</label>
+          <label id="overlayToggle"><input type="checkbox" id="showOverlay"> Sobrepor no terreno</label>
           <?php endif; ?>
         </div>
         <div class="map-scale" id="mapScale"></div>
@@ -59,7 +59,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <div class="eyebrow">VISITA VIRTUAL</div>
       <h1>Explore o Magic Vale</h1>
       <p>Selecione um ponto no percurso para iniciar a visita panorâmica.</p>
-      <a class="secondary layout-link" href="<?= $originalLayout ? './' : '?layout=original' ?>"><?= $originalLayout ? 'Ver implantação no terreno' : 'Explorar planta original' ?></a>
+      <a class="secondary layout-link" href="<?= $originalLayout ? '?layout=implantation' : '?layout=original' ?>"><?= $originalLayout ? 'Consultar referência corrigida' : 'Explorar planta original' ?></a>
       <p class="notice"><?= $originalLayout ? 'Planta original em coordenadas próprias. Percursos e alturas são estimativas.' : 'Implantação de referência sobre o terreno.' ?></p>
       <?php if ($originalLayout): ?>
       <div id="overlayTools" hidden>

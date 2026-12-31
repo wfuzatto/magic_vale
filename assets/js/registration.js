@@ -22,8 +22,11 @@ export function defaultRegistration(northDegrees=15) {
   // Sufficient statistics from the matched reference features. The supplied
   // geographic north remains fixed while fitting one scale and translation.
   const {sourceMean:[u,v],targetMean:[x,y],dot,cross,denominator}=referenceCalibration;
-  const a=northDegrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),scale=(c*dot+s*cross)/denominator;
-  if(!(scale>0)) throw new Error('Rumo incompatível com a referência.');
+  const a=northDegrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  // Keep the reference's estimated size when a measured north changes the
+  // rotation. A disagreement must remain visible instead of shrinking the plan.
+  const ref=15*Math.PI/180,scale=(Math.cos(ref)*dot+Math.sin(ref)*cross)/denominator;
+  if(!(scale>0)) throw new Error('Referência sem escala válida.');
   return {scale,northDegrees,x:x-scale*(c*u+s*v),y:y-scale*(-s*u+c*v)};
 }
 // Least squares with a fixed north direction and a uniform scale.

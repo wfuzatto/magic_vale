@@ -1,11 +1,20 @@
 import {boundary, defaultRegistration, earthMetersPerPixel, unprojectPlan} from './registration.js';
 
-export function readRegistration() {
-  let north=15;
+// Plan north is expressed in image coordinates. The capture's north is fixed
+// at the estimated 15° west of its vertical. Only the whole plan rotates.
+export function planRotationForNorth(northYawDegrees,captureNorthDegrees=15) {
+  return ((180+captureNorthDegrees-northYawDegrees+180)%360+360)%360-180;
+}
+export function registrationNorth() {
   try {
-    const calibration=JSON.parse(localStorage.getItem('magic-vale-calibration-v1'));
-    if(Number.isFinite(calibration?.northYawDegrees)) north=180+calibration.northYawDegrees;
+    const calibration=JSON.parse(localStorage.getItem('magic-vale-calibration-v1-original'));
+    if(Number.isFinite(calibration?.northYawDegrees) && Math.abs(calibration.northYawDegrees)<=180)
+      return planRotationForNorth(calibration.northYawDegrees);
   } catch {}
+  return planRotationForNorth(-180);
+}
+export function readRegistration() {
+  const north=registrationNorth();
   let result=defaultRegistration(north);
   try {
     const saved=JSON.parse(localStorage.getItem('magic-vale-registration-v1'));
