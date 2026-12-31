@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(\.env|\.git.*|package(-lock)?\.json|phpunit.*)$">
+  Require all denied
+</FilesMatch>

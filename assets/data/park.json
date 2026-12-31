@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "coordinateSystem": {
+    "width": 820,
+    "height": 520,
+    "metersPerPixel": 0.455,
+    "cameraHeight": 1.6,
+    "stationSpacing": 10,
+    "estimated": true
+  },
+  "paths": [
+    {"name":"Entrada e praça central","points":[[703,198],[693,216],[687,237],[677,253],[650,260],[625,253],[602,243],[566,245],[532,240],[497,235],[477,228],[461,204],[428,202],[405,199],[380,180],[337,172],[292,173],[248,153],[202,144],[158,133],[114,122],[76,119]]},
+    {"name":"Praça central e lago","points":[[337,172],[344,191],[365,205],[389,214],[403,228],[418,243],[433,260],[447,279],[464,303],[487,328],[507,351],[533,375],[555,395],[570,420],[580,425],[613,420]]},
+    {"name":"Passeio do lago","points":[[389,214],[375,228],[357,242],[333,250],[306,261],[284,273],[278,291]]},
+    {"name":"Acesso aos edifícios","points":[[380,180],[387,157],[391,135],[391,114],[380,95],[365,82],[349,80]]},
+    {"name":"Pátio superior","points":[[349,80],[329,90],[330,112],[330,137],[329,158],[337,172]]},
+    {"name":"Acesso à praça norte","points":[[158,133],[151,113],[143,94]]},
+    {"name":"Passagem das atrações","points":[[461,204],[473,220],[482,237],[482,254],[492,270],[507,287],[526,306],[543,321],[566,333],[586,356],[590,373],[568,397],[568,415],[570,420]]},
+    {"name":"Acesso ao circo","points":[[566,333],[572,309],[569,288],[590,273],[578,265],[566,245]]},
+    {"name":"Bilheteria","points":[[580,425],[596,425],[613,420]]},
+    {"name":"Ligação oeste","points":[[248,153],[261,139],[269,118],[269,100]]}
+  ],
+  "places": [
+    {"name":"Entrada de pedestres","point":[703,198],"description":"Acesso principal indicado na referência."},
+    {"name":"Edifício principal","point":[278,291],"description":"Cobertura principal em telha."},
+    {"name":"Lago e roda-gigante","point":[389,214],"description":"Passeio junto ao lago central."},
+    {"name":"Edifícios centrais","point":[349,80],"description":"Conjunto de edifícios na parte norte."},
+    {"name":"Circo e atrações","point":[576,293],"description":"Área das atrações circulares."},
+    {"name":"Bilheteria","point":[613,420],"description":"Acesso à bilheteria."}
+  ],
+  "structures": [
+    {"name":"Edifício principal","height":8,"polygon":[[110,240],[199,181],[282,278],[247,301],[268,328],[201,381],[174,353],[150,370],[112,310],[135,293]]},
+    {"name":"Edifício norte 1","height":7,"polygon":[[278,97],[315,91],[324,153],[283,164]]},
+    {"name":"Edifício norte 2","height":7,"polygon":[[344,101],[379,111],[367,175],[334,164]]},
+    {"name":"Cobertura central","height":4,"polygon":[[397,143],[451,155],[440,194],[387,183]]},
+    {"name":"Pavilhão da entrada","height":3,"open":true,"polygon":[[650,234],[660,224],[682,237],[672,248]]},
+    {"name":"Bilheteria","height":3,"polygon":[[578,410],[594,386],[631,375],[642,385],[611,404]]}
+  ],
+  "rides": [
+    {"name":"Circo","center":[613,303],"radius":37,"height":9,"type":"tent"},
+    {"name":"Roda-gigante","center":[382,255],"radius":18,"height":13,"type":"wheel"},
+    {"name":"Atração 1","center":[440,230],"radius":12,"height":3,"type":"round"},
+    {"name":"Atração 2","center":[463,265],"radius":14,"height":3,"type":"round"},
+    {"name":"Atração 3","center":[493,296],"radius":14,"height":3,"type":"round"},
+    {"name":"Atração 4","center":[527,333],"radius":14,"height":3,"type":"round"},
+    {"name":"Atração 5","center":[561,353],"radius":14,"height":3,"type":"round"},
+    {"name":"Atração 6","center":[550,269],"radius":16,"height":4,"type":"round"},
+    {"name":"Atração 7","center":[496,214],"radius":13,"height":3,"type":"round"}
+  ]
+}
