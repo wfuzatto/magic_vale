@@ -1,12 +1,9 @@
-import { boundary, earthMetersPerPixel, projectPlan, fitNorth, assessOutline, fitWithinBoundary } from './registration.js';
+import { boundary, earthMetersPerPixel, projectPlan, fitNorth, defaultRegistration, assessOutline, fitWithinBoundary } from './registration.js';
 
 const $=id=>document.getElementById(id), dialog=$('registrationDialog');
 const canvas=$('registrationCanvas'), ctx=canvas.getContext('2d'), sourceCanvas=$('sourceCanvas');
 let images,outline,initial,transform,drag,matching=false,pairs=[],pending=null,northDegrees=15;
 const refRatio=1090/1612;
-// Landmarks read from the supplied corrected reference, expressed in Earth pixels.
-const sourceMarks=[[370,435],[638,467],[941,613]];
-const targetMarks=[[198,279],[382,255],[613,303]].map(([x,y])=>[x/refRatio,y/refRatio]);
 function image(url) {
   return new Promise((resolve,reject)=>{
     const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url;
@@ -72,7 +69,7 @@ $('registration').onclick=async()=>{
       const saved=JSON.parse(localStorage.getItem('magic-vale-calibration-v1'));
       if(Number.isFinite(saved?.northYawDegrees)) northDegrees=180+saved.northYawDegrees;
     } catch {}
-    initial=fitNorth(sourceMarks,targetMarks,northDegrees);transform={...initial};
+    initial=defaultRegistration(northDegrees);transform={...initial};
     try {
       const saved=JSON.parse(localStorage.getItem('magic-vale-registration-v1'));
       if(saved && [saved.x,saved.y,saved.scale,saved.northDegrees].every(Number.isFinite) &&

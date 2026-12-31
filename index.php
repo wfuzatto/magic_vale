@@ -3,6 +3,7 @@ declare(strict_types=1);
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
+$originalLayout = ($_GET['layout'] ?? '') === 'original';
 ?>
 <!doctype html>
 <html lang="pt-BR">
@@ -14,7 +15,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body>
+<body data-layout="<?= $originalLayout ? 'original' : 'implantation' ?>">
   <header class="topbar">
     <a class="brand" href="./" aria-label="Magic Vale, início"><span class="brand-icon">✦</span><span>Magic Vale<small>Mapa do parque</small></span></a>
     <nav aria-label="Modos de visualização">
@@ -34,6 +35,9 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
         <div class="map-layers">
           <label><input type="checkbox" id="showPaths" checked> Percursos</label>
           <label><input type="checkbox" id="showSections"> Cortes de 10 m</label>
+          <?php if ($originalLayout): ?>
+          <label><input type="checkbox" id="showOverlay"> Sobrepor no terreno</label>
+          <?php endif; ?>
         </div>
         <div class="map-scale" id="mapScale"></div>
         <div class="measure-hint" id="measureHint" hidden></div>
@@ -54,6 +58,14 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
       <div class="eyebrow">VISITA VIRTUAL</div>
       <h1>Explore o Magic Vale</h1>
       <p>Selecione um ponto no percurso para iniciar a visita panorâmica.</p>
+      <a class="secondary layout-link" href="<?= $originalLayout ? './' : '?layout=original' ?>"><?= $originalLayout ? 'Ver implantação no terreno' : 'Explorar planta original' ?></a>
+      <p class="notice"><?= $originalLayout ? 'Planta original em coordenadas próprias. Percursos e alturas são estimativas.' : 'Implantação de referência sobre o terreno.' ?></p>
+      <?php if ($originalLayout): ?>
+      <div id="overlayTools" hidden>
+        <p id="overlayStatus" class="notice" role="status"></p>
+        <button class="secondary" id="useOverlayScale">Usar escala do encaixe</button>
+      </div>
+      <?php endif; ?>
       <div class="selection">
         <span class="eyebrow">PONTO SELECIONADO</span>
         <strong id="pointName">Entrada de pedestres</strong>
@@ -91,6 +103,9 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
       <div class="registration-tools">
         <label>Elemento <select id="editorItem"></select></label>
         <label id="editorHeightLabel">Altura em metros <input id="editorHeight" type="number" min="0.1" max="149" step="0.1"></label>
+        <label id="editorRoofLabel">Cobertura
+          <select id="editorRoof"><option value="flat">Plana</option><option value="tile">Telha</option><option value="open">Pavilhão aberto</option></select>
+        </label>
         <label id="editorRadiusLabel">Raio em pixels <input id="editorRadius" type="number" min="1" max="300" step="1"></label>
         <button class="secondary" id="addVertex">Adicionar ponto</button>
         <button class="secondary" id="removeVertex">Remover ponto</button>

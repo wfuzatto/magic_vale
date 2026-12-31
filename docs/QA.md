@@ -12,9 +12,11 @@
 
 ## Execução local
 
-Na revisão atual, os 18 testes automatizados passaram com Node.js 24.19.0. A sintaxe PHP passou no PHP 8.2.12 do XAMPP. O smoke passou no Chrome em resoluções de desktop e celular, com o servidor de desenvolvimento PHP e com Apache 2.4.58 do XAMPP em configuração isolada. A resposta PHP foi HTTP 200.
+Na revisão atual, os 22 testes automatizados passaram com Node.js. A sintaxe PHP passou no PHP 8.2.12 do XAMPP. O smoke passou no Chrome em resoluções de desktop e celular com Apache 2.4.58 do XAMPP em configuração isolada. Ele inclui a troca de mapas, a sobreposição, a aplicação da escala, o editor e a navegação da planta original. A resposta PHP foi HTTP 200.
 
 A exportação completa gerou 95 panoramas de 2048 × 1024 e um manifesto. A leitura do ZIP confirmou CRC, dimensões dos PNGs, conexões entre estações e altura de 1,60 m. O lote foi gerado em Chrome com renderização por software.
+
+O passeio da planta original gerou 78 panoramas de 2048 × 1024. A leitura do ZIP confirmou CRC, dimensões, conexões simétricas, distância máxima de 10 m e altura de 1,60 m. O teste visual da sobreposição foi realizado no Chrome.
 
 ## Conferência geométrica preliminar
 

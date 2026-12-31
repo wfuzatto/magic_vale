@@ -30,7 +30,7 @@
     {"name":"Bilheteria","point":[613,420],"description":"Acesso à bilheteria."}
   ],
   "structures": [
-    {"name":"Edifício principal","height":8,"polygon":[[110,240],[199,181],[282,278],[247,301],[268,328],[201,381],[174,353],[150,370],[112,310],[135,293]]},
+    {"name":"Edifício principal","height":8,"roofType":"tile","polygon":[[110,240],[199,181],[282,278],[247,301],[268,328],[201,381],[174,353],[150,370],[112,310],[135,293]]},
     {"name":"Edifício norte 1","height":7,"polygon":[[278,97],[315,91],[324,153],[283,164]]},
     {"name":"Edifício norte 2","height":7,"polygon":[[344,101],[379,111],[367,175],[334,164]]},
     {"name":"Cobertura central","height":4,"polygon":[[397,143],[451,155],[440,194],[387,183]]},

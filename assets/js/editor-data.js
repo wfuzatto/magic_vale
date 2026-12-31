@@ -17,7 +17,8 @@ export function validateGeometry(geometry, system) {
   if(errors.length) return errors;
   for(const p of geometry.paths) if(!Array.isArray(p.points) || p.points.length<2 || !p.points.every(validPoint)) errors.push('Percurso inválido.');
   for(const s of geometry.structures) if(!Array.isArray(s.polygon) || s.polygon.length<3 ||
-    !s.polygon.every(validPoint) || !(s.height>0 && s.height<150)) errors.push('Estrutura inválida.');
+    !s.polygon.every(validPoint) || !(s.height>0 && s.height<150) ||
+    (s.roofType!=null && !['flat','tile'].includes(s.roofType))) errors.push('Estrutura inválida.');
   for(const r of geometry.rides) if(!validPoint(r.center) || !(r.radius>0 && r.height>0)) errors.push('Atração inválida.');
   for(const c of geometry.coasters) if(!Array.isArray(c.points) || c.points.length<3 ||
     !c.points.every(p=>validPoint(p) && Number.isFinite(p[2]) && p[2]>0 && p[2]<150)) errors.push('Montanha-russa inválida.');

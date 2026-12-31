@@ -12,6 +12,16 @@ export function projectPlan([x,y], transform) {
   const a=transform.northDegrees*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
   return [transform.x+transform.scale*(c*x+s*y),transform.y+transform.scale*(-s*x+c*y)];
 }
+export function unprojectPlan([x,y], transform) {
+  const a=transform.northDegrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const u=(x-transform.x)/transform.scale,v=(y-transform.y)/transform.scale;
+  return [c*u-s*v,s*u+c*v];
+}
+export function defaultRegistration(northDegrees=15) {
+  const ratio=1090/1612;
+  return fitNorth([[370,435],[638,467],[941,613]],
+    [[198,279],[382,255],[613,303]].map(([x,y])=>[x/ratio,y/ratio]),northDegrees);
+}
 // Least squares with a fixed north direction and a uniform scale.
 export function fitNorth(source, target, northDegrees=15) {
   if(source.length!==target.length || source.length<2) throw new Error('Pontos insuficientes');

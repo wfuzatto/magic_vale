@@ -44,8 +44,9 @@ export function createScene(container, data, onMove) {
   scene.add(sky);
   const world = (p, y = 0) => new THREE.Vector3((p[0] - width / 2) * scale, y, (p[1] - height / 2) * scale);
   const textureLoader = new THREE.TextureLoader();
-  const groundTexture = textureLoader.load(new URL('../images/piso-preview.jpg', import.meta.url).href, render);
-  const roofTexture = textureLoader.load(new URL('../images/implantacao-mapa.png', import.meta.url).href, render);
+  const asset = name => new URL('../images/' + name, import.meta.url).href;
+  const groundTexture = textureLoader.load(asset(data.assets?.ground || 'piso-preview.jpg'), render);
+  const roofTexture = textureLoader.load(asset(data.assets?.roof || 'implantacao-mapa.png'), render);
   for (const texture of [groundTexture, roofTexture]) {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -118,7 +119,7 @@ export function createScene(container, data, onMove) {
   const detail=new THREE.CanvasTexture(grassCanvas);detail.wrapS=detail.wrapT=THREE.RepeatWrapping;
   const soilDetail=surfaceTexture('#929292','plaster');
   soilDetail.colorSpace=THREE.NoColorSpace;
-  const vegetationMask=textureLoader.load(new URL('../images/vegetacao-mask.png',import.meta.url).href,render);
+  const vegetationMask=textureLoader.load(asset(data.assets?.vegetation || 'vegetacao-mask.png'),render);
   ground.material.onBeforeCompile = shader => {
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.soilMap = {value:soilDetail};
@@ -154,7 +155,7 @@ export function createScene(container, data, onMove) {
   // The paving texture includes joints and grain. Avoid screen-space bump
   // derivatives on grazing-angle WebGL views, which can produce black faces.
   const pavingMat=new THREE.MeshStandardMaterial({map:paving,roughness:0.94,side:THREE.DoubleSide});
-  const waterMask=textureLoader.load(new URL('../images/agua-mask.png',import.meta.url).href,render);
+  const waterMask=textureLoader.load(asset(data.assets?.water || 'agua-mask.png'),render);
   const water=new THREE.Mesh(new THREE.PlaneGeometry(width*scale,height*scale),new THREE.ShaderMaterial({
     uniforms:{mask:{value:waterMask}},
     vertexShader:`
@@ -265,7 +266,7 @@ export function createScene(container, data, onMove) {
     roof.computeVertexNormals();
     mesh(roof, roofMat);
     // A pitched roof preview follows the footprint. Heights are editable estimates.
-    if (item.height >= 6) {
+    if (item.roofType === 'tile') {
       const position = [], tex = [];
       function edgeDistance(p) {
         let best = Infinity;
@@ -405,14 +406,41 @@ export function createScene(container, data, onMove) {
     }
   }
   // Approximate crowns only at locations identified from the supplied reference.
+  function floweringTexture() {
+    const c=document.createElement('canvas');c.width=c.height=256;
+    const g=c.getContext('2d');g.fillStyle='#63733b';g.fillRect(0,0,256,256);
+    let seed=63;
+    const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+    const colors=['#657a3b','#52652f','#81934a','#a95886','#c472a1','#dd91b4','#e2a1c0'];
+    for(let i=0;i<18000;i++) {
+      const k=Math.floor(rand()*colors.length);
+      g.fillStyle=colors[k];g.beginPath();
+      g.ellipse(rand()*256,rand()*256,0.7+rand()*2.5,0.5+rand()*1.8,rand()*Math.PI,0,Math.PI*2);g.fill();
+    }
+    const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  }
   const leaf = new THREE.MeshStandardMaterial({ color: 0x507638 });
-  const pink = new THREE.MeshStandardMaterial({ color: 0xb66b9e });
+  const pink = new THREE.MeshStandardMaterial({map:floweringTexture(),roughness:1});
   const bark = new THREE.MeshStandardMaterial({ color: 0x74543b });
-  for (const [u, v, flowering] of [[275,27,1],[217,53,1],[76,153,1],[96,225,0],[157,376,1],[208,396,1],[293,181,1],[334,195,1],[305,60,0],[404,111,0],[470,160,0],[515,190,0],[570,225,0],[636,261,0],[552,383,0]]) {
+  const crowns = data.flowers || [[275,27,1],[217,53,1],[76,153,1],[96,225,0],[157,376,1],[208,396,1],[293,181,1],[334,195,1],[305,60,0],[404,111,0],[470,160,0],[515,190,0],[570,225,0],[636,261,0],[552,383,0]];
+  const clumpGeometry=new THREE.IcosahedronGeometry(1,2);
+  const clumpMeshes=[leaf,pink].map(material=>new THREE.InstancedMesh(clumpGeometry,material,crowns.length*13));
+  const clumpCounts=[0,0],clumpTransform=new THREE.Object3D();
+  for (const [u, v, flowering] of crowns) {
     const p = world([u, v]);
     rod(p, p.clone().setY(2.7), 0.13, bark);
-    mesh(new THREE.IcosahedronGeometry(1.65, 1), flowering ? pink : leaf, p.clone().setY(3.2));
+    for(let k=0;k<13;k++) {
+      const angle=k*2.39996, spread=k===0?0:1.25*Math.sqrt(k/12);
+      const q=p.clone().add(new THREE.Vector3(Math.cos(angle)*spread,3.2+0.5*Math.cos(k*1.7),Math.sin(angle)*spread));
+      const radius=0.65+(k%3)*0.08,group=flowering?1:0;
+      clumpTransform.position.copy(q);clumpTransform.scale.set(radius,radius*0.85,radius);
+      clumpTransform.rotation.y=angle;clumpTransform.updateMatrix();
+      clumpMeshes[group].setMatrixAt(clumpCounts[group]++,clumpTransform.matrix);
+    }
   }
+  clumpMeshes.forEach((m,i)=>{
+    m.count=clumpCounts[i];m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  });
   if (data.trees?.length) {
     const count = data.trees.length;
     const foliageCanvas=document.createElement('canvas');foliageCanvas.width=foliageCanvas.height=256;

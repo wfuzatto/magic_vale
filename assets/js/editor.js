@@ -3,7 +3,9 @@ import {geometryOf,geometryKeys,validateGeometry} from './editor-data.js';
 export function createEditor(data, original, onApply) {
   const $=id=>document.getElementById(id), dialog=$('editorDialog'), canvas=$('editorCanvas');
   const ctx=canvas.getContext('2d'), select=$('editorItem');
-  const image=new Image();image.src='assets/images/implantacao-mapa.png';image.onload=()=>draw();
+  const {width,height}=data.coordinateSystem;
+  canvas.width=width;canvas.height=height;
+  const image=new Image();image.src='assets/images/'+(data.assets?.map || 'implantacao-mapa.png');image.onload=()=>draw();
   let draft,items=[],itemIndex=0,vertex=0,drag=null,undo=[];
   function list() {
     items=[];
@@ -32,7 +34,7 @@ export function createEditor(data, original, onApply) {
   function snapshot() {undo.push(structuredClone(draft));if(undo.length>50) undo.shift();}
   function draw() {
     if(!draft || !items.length) return;
-    ctx.clearRect(0,0,820,520);if(image.complete && image.naturalWidth) ctx.drawImage(image,0,0);
+    ctx.clearRect(0,0,width,height);if(image.complete && image.naturalWidth) ctx.drawImage(image,0,0);
     const {entry,value}=item(), pts=points();
     ctx.strokeStyle='#ffdf45';ctx.fillStyle='#ffdf45';ctx.lineWidth=2;
     if(entry.key==='rides') {
@@ -47,6 +49,8 @@ export function createEditor(data, original, onApply) {
     });
     $('editorHeightLabel').hidden=!['structures','rides','coasters'].includes(entry.key);
     $('editorHeight').value=entry.key==='coasters'?pts[vertex]?.[2]:(value.height||'');
+    $('editorRoofLabel').hidden=entry.key!=='structures';
+    if(entry.key==='structures') $('editorRoof').value=value.open?'open':value.roofType==='tile'?'tile':'flat';
     $('editorRadiusLabel').hidden=entry.key!=='rides';$('editorRadius').value=value.radius||'';
     const min=['structures','road','coasters'].includes(entry.key)?3:2;
     const canEdit=['paths','structures','road','coasters'].includes(entry.key);
@@ -55,8 +59,8 @@ export function createEditor(data, original, onApply) {
   }
   function position(e) {
     const r=canvas.getBoundingClientRect();
-    return [Math.max(0,Math.min(819,(e.clientX-r.left)*820/r.width)),
-      Math.max(0,Math.min(519,(e.clientY-r.top)*520/r.height))];
+    return [Math.max(0,Math.min(width-1,(e.clientX-r.left)*width/r.width)),
+      Math.max(0,Math.min(height-1,(e.clientY-r.top)*height/r.height))];
   }
   function moveVertex(index,p) {
     const pts=points(), old=pts[index], {entry}=item();
@@ -85,6 +89,15 @@ export function createEditor(data, original, onApply) {
     const n=Number($('editorHeight').value), {entry,value}=item();
     if(!(n>=0.1 && n<150)) {draw();return;}
     snapshot();if(entry.key==='coasters') points()[vertex][2]=n;else value.height=n;draw();
+  };
+  $('editorRoof').onchange=()=>{
+    const {entry,value}=item();
+    if(entry.key!=='structures') return;
+    snapshot();
+    const type=$('editorRoof').value;
+    value.open=type==='open';
+    value.roofType=type==='tile'?'tile':'flat';
+    draw();
   };
   $('editorRadius').onchange=()=>{
     const n=Number($('editorRadius').value);if(!(n>=1 && n<=300)){draw();return;}

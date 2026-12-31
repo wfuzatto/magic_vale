@@ -3,14 +3,35 @@ import { createScene } from './scene.js';
 import {createEditor} from './editor.js';
 import {geometryOf,geometryKeys,validateGeometry} from './editor-data.js';
 import {ZipArchive,localCoordinates} from './archive.js';
+import {readRegistration,registrationScale,drawOverlay,loadOverlay} from './overlay.js';
+import {boundary,unprojectPlan} from './registration.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
 let data, graph, image, selected, activePlace = 0, mode = 'map', scene, transform, zoom = 1;
 let pan = { x: 0, y: 0 }, drag = null, lookDrag = null;
 let measuring = false, measurePoints = [], defaults;
-const calibrationKey = 'magic-vale-calibration-v1';
+let overlayImages=null, overlayTransform=null, overlayVisible=false;
+const originalLayout = document.body.dataset.layout === 'original';
+const suffix = originalLayout ? '-original' : '';
+const calibrationKey = 'magic-vale-calibration-v1' + suffix;
+const geometryKey = 'magic-vale-geometry-v1' + suffix;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+function mapBounds() {
+  const {width,height}=data.coordinateSystem;
+  if(!overlayVisible || !overlayImages) return {x:0,y:0,width,height};
+  const points=[[0,0],[width,height],...boundary.map(p=>unprojectPlan(p,overlayTransform))];
+  const x=Math.min(...points.map(p=>p[0])),y=Math.min(...points.map(p=>p[1]));
+  return {x,y,width:Math.max(...points.map(p=>p[0]))-x,height:Math.max(...points.map(p=>p[1]))-y};
+}
+function refreshOverlay() {
+  if(!originalLayout || !data) return;
+  overlayTransform=readRegistration();
+  const scale=registrationScale(overlayTransform);
+  $('overlayStatus').textContent='Escala do encaixe estimada em '+scale.toFixed(3)+
+    ' m/px. Escala do passeio em '+data.coordinateSystem.metersPerPixel.toFixed(3)+' m/px.';
+  $('useOverlayScale').disabled=scale<0.01 || scale>10;
+}
 function fail(message) {
   $('loading').hidden = true;
   $('error').textContent = message;
@@ -25,12 +46,14 @@ function drawMap() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#203c30'; ctx.fillRect(0, 0, rect.width, rect.height);
   const { width, height, metersPerPixel } = data.coordinateSystem;
-  const scale = Math.min(rect.width / width, rect.height / height) * zoom;
-  const x = (rect.width - width * scale) / 2 + pan.x;
-  const y = (rect.height - height * scale) / 2 + pan.y;
+  const bounds=mapBounds();
+  const scale = Math.min(rect.width / bounds.width, rect.height / bounds.height) * zoom;
+  const x = (rect.width - bounds.width * scale) / 2 - bounds.x*scale + pan.x;
+  const y = (rect.height - bounds.height * scale) / 2 - bounds.y*scale + pan.y;
   transform = { scale, x, y };
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  ctx.drawImage(image, 0, 0, width, height);
+  if(overlayVisible && overlayImages) drawOverlay(ctx,overlayImages.earth,overlayImages.cutout,overlayTransform);
+  else ctx.drawImage(image, 0, 0, width, height);
   if ($('showSections').checked) {
     ctx.lineWidth = 1 / scale;
     for (let y = 10 / metersPerPixel; y < height; y += 10 / metersPerPixel) {
@@ -100,7 +123,7 @@ function applyGeometry(geometry) {
   if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
   for(const key of geometryKeys) data[key]=structuredClone(geometry[key]);
   graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
-  try {localStorage.setItem('magic-vale-geometry-v1',JSON.stringify(geometry));} catch {}
+  try {localStorage.setItem(geometryKey,JSON.stringify(geometry));} catch {}
   listPlaces();choose(nearestNode(graph.nodes,data.places[0].point),0);
 }
 function setZoom(next, cx, cy) {
@@ -109,9 +132,10 @@ function setZoom(next, cx, cy) {
   cx ??= r.width / 2; cy ??= r.height / 2;
   const u = (cx - transform.x) / transform.scale, v = (cy - transform.y) / transform.scale;
   zoom = clamp(next, 1, 12);
-  const scale = Math.min(r.width / data.coordinateSystem.width, r.height / data.coordinateSystem.height) * zoom;
-  pan.x = cx - u * scale - (r.width - data.coordinateSystem.width * scale) / 2;
-  pan.y = cy - v * scale - (r.height - data.coordinateSystem.height * scale) / 2;
+  const bounds=mapBounds();
+  const scale = Math.min(r.width / bounds.width, r.height / bounds.height) * zoom;
+  pan.x = cx - u * scale - (r.width - bounds.width * scale) / 2 + bounds.x*scale;
+  pan.y = cy - v * scale - (r.height - bounds.height * scale) / 2 + bounds.y*scale;
   if (zoom === 1) pan = { x: 0, y: 0 };
   drawMap();
 }
@@ -267,6 +291,35 @@ $('zoomOut').onclick = () => setZoom(zoom / 1.3);
 $('resetMap').onclick = () => { zoom = 1; pan = { x: 0, y: 0 }; drawMap(); };
 $('showPaths').onchange = drawMap;
 $('showSections').onchange = drawMap;
+if(originalLayout) {
+  $('showOverlay').onchange=async()=>{
+    const checked=$('showOverlay').checked;
+    if(checked) {
+      try {
+        overlayImages ||= await loadOverlay();
+        refreshOverlay();
+      } catch {
+        $('showOverlay').checked=false;
+        $('overlayStatus').textContent='Não foi possível carregar o terreno.';
+        return;
+      }
+    }
+    overlayVisible=$('showOverlay').checked && !!overlayImages;
+    $('overlayTools').hidden=!overlayVisible;
+    zoom=1;pan={x:0,y:0};drawMap();
+  };
+  $('useOverlayScale').onclick=()=>{
+    if(!overlayTransform) return;
+    const scale=registrationScale(overlayTransform);
+    if(scale<0.01 || scale>10) return;
+    applyCalibration({metersPerPixel:scale,northYawDegrees:-180});
+    refreshOverlay();drawMap();
+  };
+  $('registrationDialog').addEventListener('close',()=>{
+    if(!data || !overlayImages) return;
+    refreshOverlay();zoom=1;pan={x:0,y:0};drawMap();
+  });
+}
 $('measure').onclick = () => {
   if(!data) return;
   changeMode('map'); measuring=true; measurePoints=[]; updateMeasureHint(); drawMap();
@@ -296,6 +349,7 @@ function applyCalibration(settings, persist=true) {
   } catch {}
   measuring=false;measurePoints=[];updateMeasureHint();
   $('calibrationStatus').textContent=persist ? 'Escala calibrada neste navegador.' : 'Escala estimada.';
+  if(originalLayout && overlayTransform) refreshOverlay();
   if(oldPoint) choose(nearestNode(graph.nodes,oldPoint),activePlace);
   drawMap();
 }
@@ -371,7 +425,7 @@ new ResizeObserver(drawMap).observe(canvas.parentElement);
 
 async function init() {
   try {
-    const response = await fetch('assets/data/park.json');
+    const response = await fetch('assets/data/park' + suffix + '.json');
     if (!response.ok) throw new Error('Dados indisponíveis');
     data = await response.json();
     defaults={metersPerPixel:data.coordinateSystem.metersPerPixel,northYawDegrees:data.coordinateSystem.northYawDegrees};
@@ -383,20 +437,21 @@ async function init() {
         $('calibrationStatus').textContent='Escala calibrada neste navegador.';
       }
     } catch {}
-    const trees = await fetch('assets/data/trees.json');
+    const trees = await fetch('assets/data/trees' + suffix + '.json');
     if (!trees.ok) throw new Error('Vegetação indisponível');
     data.trees = await trees.json();
     const original=geometryOf(data);
     try {
-      const saved=JSON.parse(localStorage.getItem('magic-vale-geometry-v1'));
+      const saved=JSON.parse(localStorage.getItem(geometryKey));
       if(saved && !validateGeometry(saved,data.coordinateSystem).length) {
         for(const key of geometryKeys) data[key]=saved[key];
       }
     } catch {}
     graph = buildGraph(data.paths, data.coordinateSystem.metersPerPixel, data.coordinateSystem.stationSpacing);
     image = new Image();
-    image.src = 'assets/images/implantacao-mapa.png';
+    image.src = 'assets/images/' + (data.assets?.map || 'implantacao-mapa.png');
     await image.decode();
+    $('miniCanvas').height = Math.round(410 * data.coordinateSystem.height / data.coordinateSystem.width);
     listPlaces();
     createEditor(data,original,applyGeometry);
     choose(nearestNode(graph.nodes, data.places[0].point), 0);
