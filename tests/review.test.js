@@ -3,9 +3,19 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildGraph,samplePath,pilotStations} from '../assets/js/graph.js';
 import {featuresOf,metricSections,toSection,fromSection,sectionBands,contextKey,pilotKey,
-  validMesh,itemReady,productionReady,projectionDeviation,stationPlan} from '../assets/js/review-data.js';
+  validMesh,itemReady,productionReady,projectionDeviation,stationPlan,pathOnMesh} from '../assets/js/review-data.js';
 import {intersectionArea,inspectPlacement,defaultRegistration} from '../assets/js/registration.js';
 const system={width:100,height:100,metersPerPixel:1,stationSpacing:10,northYawDegrees:-180,originPixels:[10,20]};
+test('piso cobre todo o eixo e reproduz cotas, inclusive entre vértices',()=>{
+  const mesh={vertices:[[0,0,0],[10,0,10],[10,10,10],[0,10,0]],triangles:[[0,1,2],[0,2,3]],color:'#ffffff'};
+  assert.equal(pathOnMesh([[0,5],[10,5]],[0,10],mesh,0.001),true);
+  assert.equal(pathOnMesh([[0,5],[10,5]],[0,0],mesh,0.001),false);
+  const gap={...mesh,vertices:[...mesh.vertices,[4,0,4],[4,10,4],[6,0,6],[6,10,6]],
+    triangles:[[0,4,5],[0,5,3],[6,1,2],[6,2,7]]};
+  assert.equal(pathOnMesh([[0,5],[10,5]],[0,10],gap,0.001),false);
+  const path={id:'CAM',kind:'caminho',shape:'line',points:[[0,5],[10,5]]};
+  assert.equal(itemReady(path,{approved:true,notes:'teste',width:10,elevations:[0,10],outline:[[0,0],[10,0],[10,10],[0,10]]},system,0.1),false);
+});
 test('distância acumulada não reinicia na bifurcação e cotas afetam o comprimento',()=>{
   const paths=[{id:'a',points:[[0,0],[13,0],[30,0]]},{id:'b',points:[[13,0],[13,10]]}];
   const g=buildGraph(paths,1,10);
@@ -44,7 +54,8 @@ test('projeção, dados de malha e bloqueio de produção',()=>{
   assert.equal(itemReady(feature,{approved:true,notes:'confirmado',mesh:{...mesh,vertices:[[0,0,0],[8,0,0],[8,8,0],[0,8,0]]}},system,0.1),false);
   const path={id:'CAM',kind:'caminho',shape:'line',points:[[20,20],[30,20]]},features=[feature,path];
   const key=contextKey({coordinateSystem:system},features),review={items:{CON:{approved:true,notes:'confirmado',mesh},
-    CAM:{approved:true,notes:'confirmado',width:2,elevations:[0,0],outline:[[19,19],[31,19],[31,21],[19,21]]}},
+    CAM:{approved:true,notes:'confirmado',width:2,elevations:[0,0],outline:[[19,19],[31,19],[31,21],[19,21]],
+      mesh:{vertices:[[19,19,0],[31,19,0],[31,21,0],[19,21,0]],triangles:[[0,1,2],[0,2,3]],color:'#777777'}}},
     lighting:{azimuth:90,altitude:45},approvals:{overlap:key,sections:key,flat:key,coverage:key,lighting:key}};
   assert.equal(productionReady(review,key,features,system),false);
   review.approvals.exceptions=stationPlan(key,features,review.items,system).key;

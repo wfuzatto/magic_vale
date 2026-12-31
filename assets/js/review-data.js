@@ -171,7 +171,7 @@ function nondegenerate([a,b,c]) {
   return Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-9;
 }
 export function productionReady(review,key,features,system) {
-  const plan=stationPlan(key,features,review.items || {},system);
+  const plan=stationPlan(key,features,review.items || {},system,review.toleranceMeters);
   return validLighting(review.lighting) && ['overlap','sections','flat','coverage','lighting'].every(k=>review.approvals?.[k]===key) &&
     plan.measured && plan.connected && review.pilotComplete===true && review.approvals?.exceptions===plan.key &&
     review.approvals?.pilot===pilotKey(key,review.items || {}) && features.every(f=>itemReady(f,review.items?.[f.id],system,review.toleranceMeters));
@@ -180,9 +180,9 @@ export function validLighting(value) {
   return !!value && finite(value.azimuth) && value.azimuth>=0 && value.azimuth<360 &&
     finite(value.altitude) && value.altitude>0 && value.altitude<90;
 }
-export function stationPlan(key,features,items,system) {
+export function stationPlan(key,features,items,system,tolerance=Infinity) {
   const paths=features.filter(f=>f.kind==='caminho').map(f=>({id:f.id,points:f.points,
-    ...(itemReady(f,items[f.id],system)?{elevations:items[f.id].elevations}:{})}));
+    ...(itemReady(f,items[f.id],system,tolerance)?{elevations:items[f.id].elevations}:{})}));
   const graph=paths.length?buildGraph(paths,system.metersPerPixel,system.stationSpacing):{nodes:[]};
   const seen=new Set(graph.nodes.length?[0]:[]),queue=[...seen];
   while(queue.length) for(const id of graph.nodes[queue.shift()].neighbors) if(!seen.has(id)) {seen.add(id);queue.push(id);}
@@ -191,7 +191,7 @@ export function stationPlan(key,features,items,system) {
   }));
   return {key:contextKey({coordinateSystem:key},exceptions),exceptions,
     connected:seen.size===graph.nodes.length && graph.nodes.length>0,
-    measured:features.filter(f=>f.kind==='caminho').every(f=>itemReady(f,items[f.id],system))};
+    measured:features.filter(f=>f.kind==='caminho').every(f=>itemReady(f,items[f.id],system,tolerance))};
 }
 export function pilotKey(key,items) {
   return contextKey({coordinateSystem:key},items);
@@ -199,15 +199,59 @@ export function pilotKey(key,items) {
 export function itemReady(feature,item,system,tolerance=Infinity) {
   if(!item?.approved || !item.notes?.trim()) return false;
   if(feature.kind==='ambiente') return validImage(item.image) && item.imageWidth===2*item.imageHeight && item.imageHeight>0;
-  if(feature.kind==='caminho') return Number.isFinite(item.width) && item.width>0 &&
-    validOutline(item.outline,system) && Array.isArray(item.elevations) &&
-    item.elevations.length===feature.points.length && item.elevations.every(finite) &&
-    pathInOutline(feature.points,outlineFeature(item.outline).rings);
+  if(feature.kind==='caminho') {
+    if(!(Number.isFinite(item.width) && item.width>0 && validOutline(item.outline,system) &&
+      Array.isArray(item.elevations) && item.elevations.length===feature.points.length && item.elevations.every(finite) &&
+      validMesh(item.mesh,system) && hasMeshMaterials(item.mesh))) return false;
+    const reference=outlineFeature(item.outline);
+    return pathInOutline(feature.points,reference.rings) && projectionDeviation(reference,item.mesh,system.metersPerPixel)<=tolerance &&
+      pathOnMesh(feature.points,item.elevations,item.mesh,tolerance);
+  }
   const needsOutline=feature.shape==='symbol' || feature.shape==='line';
   if(needsOutline && !validOutline(item.outline,system)) return false;
   const reference=needsOutline?outlineFeature(item.outline):feature;
   return validMesh(item.mesh,system) && hasMeshMaterials(item.mesh) &&
     (feature.shape==='base' || projectionDeviation(reference,item.mesh,system.metersPerPixel)<=tolerance);
+}
+// Clip each walking segment to triangles and to the allowed elevation range.
+// The union must cover the entire segment, including between source vertices.
+const pathMeshCache=new WeakMap();
+export function pathOnMesh(points,elevations,mesh,tolerance) {
+  const signature=JSON.stringify([points,elevations,Number.isFinite(tolerance)?tolerance:'unbounded']);
+  const cached=pathMeshCache.get(mesh);if(cached?.signature===signature) return cached.value;
+  const triangles=mesh.triangles.map(t=>t.map(i=>mesh.vertices[i]));
+  function covered(start,end,z0,z1) {
+    const intervals=[];
+    for(const [a,b,c] of triangles) {
+      const den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+      if(Math.abs(den)<1e-9) continue;
+      const at=([x,y],z)=>{
+        const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/den;
+        const v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/den,w=1-u-v;
+        return [u,v,w,u*a[2]+v*b[2]+w*c[2]-z];
+      };
+      const p=at(start,z0),q=at(end,z1);let lo=0,hi=1;
+      const clip=(x,y)=>{
+        if(x<0 && y<0) {hi=-1;return;}
+        if(x<0) lo=Math.max(lo,x/(x-y));
+        if(y<0) hi=Math.min(hi,x/(x-y));
+      };
+      for(let k=0;k<3;k++) clip(p[k]+1e-8,q[k]+1e-8);
+      if(Number.isFinite(tolerance)) {
+        clip(tolerance+1e-7-p[3],tolerance+1e-7-q[3]);
+        clip(tolerance+1e-7+p[3],tolerance+1e-7+q[3]);
+      }
+      if(lo<=hi) intervals.push([lo,hi]);
+    }
+    intervals.sort((a,b)=>a[0]-b[0]);let reached=0;
+    for(const [lo,hi] of intervals) {if(lo>reached+1e-7) return false;reached=Math.max(reached,hi);if(reached>=1-1e-7) return true;}
+    return false;
+  }
+  let value=true;
+  for(let i=1;i<points.length;i++) {
+    if(!covered(points[i-1],points[i],elevations[i-1],elevations[i])) {value=false;break;}
+  }
+  pathMeshCache.set(mesh,{signature,value});return value;
 }
 function pathInOutline(points,rings) {
   const inside=p=>rings.reduce((hit,r)=>hit!==pointInside(p,r),false) ||

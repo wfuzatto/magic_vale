@@ -115,7 +115,7 @@ export async function mountReview(data,layout,onChange,registration) {
     $('reviewPathFields').hidden=f.kind!=='caminho';
     $('reviewOutlineFields').hidden=!['symbol','line'].includes(f.shape);
     $('reviewOutline').value=r.outline?JSON.stringify(r.outline):'';
-    $('reviewMeshFields').hidden=['caminho','ambiente'].includes(f.kind);
+    $('reviewMeshFields').hidden=f.kind==='ambiente';
     $('reviewBuilderFields').hidden=f.kind==='ambiente';
     $('reviewBuildSpec').value=r.buildSpec?JSON.stringify(r.buildSpec,null,2):'';
     $('reviewImageField').hidden=f.kind!=='ambiente';
@@ -141,7 +141,7 @@ export async function mountReview(data,layout,onChange,registration) {
     $('overlapStatus').textContent=layout!=='original'?'Use a planta original para aprovar a produção.':
       'Fora do limite: '+placement.outsideArea.toFixed(1)+' m². Divergência máxima de escala no mapa: '+
       mismatch.toFixed(2)+' m. Informe a medida real usada e resolva os conflitos.';
-    const plan=stationPlan(key,features,state.items,data.coordinateSystem);
+    const plan=stationPlan(key,features,state.items,data.coordinateSystem,state.toleranceMeters);
     $('exceptionList').textContent=(!plan.connected?'Percursos desconectados nas cotas informadas.\n':'')+plan.exceptions.map(e=>e.station+' · u='+e.point[0].toFixed(2)+
       ', v='+e.point[1].toFixed(2)+' · piso '+e.floorZ.toFixed(2)+' m · '+
       e.visits.map(v=>v.pathId+' '+v.distance.toFixed(2)+' m ('+v.kind+')').join(', ')).join('\n') || 'Nenhuma exceção.';
@@ -175,7 +175,7 @@ export async function mountReview(data,layout,onChange,registration) {
   function ready() {return overlapAllowed() && productionReady(state,key,features,data.coordinateSystem);}
   function sceneComplete() {return features.every(f=>itemReady(f,state.items[f.id],data.coordinateSystem,state.toleranceMeters));}
   function pilotAllowed() {
-    const plan=stationPlan(key,features,state.items,data.coordinateSystem);
+    const plan=stationPlan(key,features,state.items,data.coordinateSystem,state.toleranceMeters);
     return overlapAllowed() && validLighting(state.lighting) && ['overlap','sections','flat','coverage','lighting'].every(k=>state.approvals[k]===key) &&
       plan.measured && plan.connected && plan.key===state.approvals.exceptions &&
       ['BASE-001','FUN-001'].every(id=>itemReady(features.find(f=>f.id===id),state.items[id],data.coordinateSystem));
@@ -276,7 +276,7 @@ export async function mountReview(data,layout,onChange,registration) {
   for(const k of ['overlap','sections','flat','coverage','lighting','exceptions','pilot']) $('approve-'+k).onchange=()=>{
     const box=$('approve-'+k);
     if(box.checked) state.approvals[k]=k==='pilot'?pilotKey(key,state.items):
-      k==='exceptions'?stationPlan(key,features,state.items,data.coordinateSystem).key:key;
+      k==='exceptions'?stationPlan(key,features,state.items,data.coordinateSystem,state.toleranceMeters).key:key;
     else delete state.approvals[k];
     update();
   };

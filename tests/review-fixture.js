@@ -24,6 +24,7 @@ export async function seedReview() {
     } else if(f.kind==='caminho') {
       r.width=2;r.elevations=f.points.map(()=>0);
       const b=f.bounds;r.outline=[[b.minU-1,b.minV-1],[b.maxU+1,b.minV-1],[b.maxU+1,b.maxV+1],[b.minU-1,b.maxV+1]];
+      r.mesh={vertices:r.outline.map(p=>[...p,0]),triangles:[[0,1,2],[0,2,3]],color:'#777777'};
     } else {
       let vertices=[[1,1,0],[2,1,0],[1,2,0]],triangles=[[0,1,2]];
       if(f.shape==='polygon' || f.shape==='symbol' || f.shape==='line') {
@@ -44,7 +45,7 @@ export async function seedReview() {
     lighting:{azimuth:90,altitude:45},registration:readRegistration()};
   const key=contextKey(data,features,{...settings,outline,cuts:await get('plan-cuts.json'),sources:await sourceFingerprint()});
   const state={version:1,...settings,items,itemContext:key,
-    approvals:{overlap:key,sections:key,flat:key,coverage:key,lighting:key,exceptions:stationPlan(key,features,items,data.coordinateSystem).key}};
+    approvals:{overlap:key,sections:key,flat:key,coverage:key,lighting:key,exceptions:stationPlan(key,features,items,data.coordinateSystem,settings.toleranceMeters).key}};
   delete state.registration;
   await new Promise((resolve,reject)=>{
     const r=indexedDB.open('magic-vale-review',1);

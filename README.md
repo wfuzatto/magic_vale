@@ -23,6 +23,8 @@ Em **Conferir encaixe no terreno → Conferir levantamento KML, KMZ ou coordenad
 3. Em **Revisão técnica e aprovações**, registre a medida real e a referência usada. Resolva conflitos de limite e escala antes de aprovar a sobreposição. O encaixe altera somente escala uniforme e translação, com norte fixo.
 4. Revise os recortes, a largura proposta das faixas e a tolerância. Exporte os cortes métricos. A largura inicial de 1 m é uma proposta editável, independente do intervalo de 10 m entre câmeras.
 5. Revise caminhos caminháveis, bordas, larguras e cotas por vértice. Informe malhas, materiais e referências dos elementos. Confira as estações adicionais e finais, inclusive a conectividade por cota. A cobertura vetorizada e os cortes externos precisam de conferência humana. O piso plano é apenas uma prévia aprovada separadamente.
+
+Cada caminho exige uma malha de piso com material. A aprovação confere a projeção do contorno e a cobertura contínua do eixo pelas faces, incluindo as cotas interpoladas. O modelo de superfície pode ser preparado a partir do contorno confirmado.
 6. Informe o azimute do sol a partir do norte e sua altura acima do horizonte. Aprove a direção da iluminação e das sombras. Sem esses dados a iluminação é apenas técnica.
 7. Após aprovar as etapas, selecione um ponto próximo de uma curva e bifurcação para gerar o piloto técnico. Confira a ida, a volta e a sincronização. A produção só é liberada depois da aprovação do piloto e de todos os elementos. Alterações invalidam as aprovações afetadas.
 

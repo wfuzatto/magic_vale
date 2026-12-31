@@ -66,7 +66,8 @@ export function createScene(container,data,onMove) {
     const sky=loader.load(environment.image,render);sky.colorSpace=THREE.SRGBColorSpace;
     sky.mapping=THREE.EquirectangularReflectionMapping;scene.background=sky;
   }
-  for(const item of Object.values(data.reviewItems || {})) {
+  const surfaceIds=new Set([...(data.paths || []),...(data.surfaces || []),...(data.roadOutline || []),...(data.road?[data.road]:[])].map(f=>f.id));
+  for(const [id,item] of Object.entries(data.reviewItems || {})) {
     if(!item.approved || !validMesh(item.mesh,data.coordinateSystem)) continue;
     let m=item.mesh;const positions=[];
     for(const [u,v,z] of m.vertices) {const p=world([u,v],z);positions.push(p.x,p.y,p.z);}
@@ -84,6 +85,8 @@ export function createScene(container,data,onMove) {
     if(m.uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(m.uv.flat(),2));
     const makeMaterial=source=>{
       const material=new THREE.MeshStandardMaterial({color:source.texture?0xffffff:(/^#[0-9a-f]{6}$/i.test(source.color || '')?source.color:0x888888),side:THREE.DoubleSide});
+      // Surface layers can share the surveyed elevation with the base terrain.
+      if(surfaceIds.has(id)) {material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1;}
       if(source.texture) {material.map=loader.load(source.texture,render);material.map.colorSpace=THREE.SRGBColorSpace;}
       return material;
     };
