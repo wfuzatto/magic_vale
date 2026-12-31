@@ -10,6 +10,7 @@
 - A comparação ortográfica permite salvar a sobreposição e exportar os desvios amostrados por elemento. A direção solar precisa de aprovação para o piloto e a produção.
 - A busca de escala testa limites conhecidos, contenção em reentrâncias e alternativas de translação. O smoke executa a busca em segundo plano e seleciona uma alternativa. O diagnóstico da captura compara barra, perímetro e área, preservando os dois intervalos na seção v=500.
 - A auditoria das máscaras originais limitadas ao contorno compara os centros dos pixels com os vetores. Foram registrados 14.711 pixels de água e 115.724 de vegetação, sem faltantes ou extras nessa comparação. O teste Python cobre máscaras aleatórias, ilhas e vazios. A classificação por cor continua provisória.
+- O registro visual das imagens foi reproduzido com SIFT e rejeição de correspondências discrepantes. O ajuste de norte fixo usa 1.466 correspondências consistentes e obteve RMS de 1,52 px da captura. O relatório registra erros por região e hashes das fontes. O resultado depende da direção norte estimada e da escala da captura.
 - `php -l index.php` verifica a sintaxe PHP.
 
 ## Execução local

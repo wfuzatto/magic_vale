@@ -8,6 +8,8 @@ Os contornos cadastrados, as regiões extraídas das imagens e os caminhos são 
 
 A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamente 0,307325 m/px da captura. A barra e o perímetro produzem valores diferentes. A escala real da prancha ainda precisa de uma medida independente. O ensaio de 0,43, o ajuste por marcos e a busca numérica de encaixe são opções de conferência, sem aprovação automática.
 
+**Reproduzir referência corrigida** usa correspondências SIFT entre a planta, a referência e a captura do Google Earth. O registro preserva a direção fixa de 15° estimada para a captura e ajusta apenas escala uniforme e translação. `reference-registration.json` registra os erros por região e os hashes das imagens. Foram encontrados 1.466 pontos consistentes da planta, com erro RMS de aproximadamente 1,52 px da captura. A escala inicial de 0,321648 m/px continua estimada a partir da referência visual. A posição reproduzida pode ultrapassar o limite amarelo e exige decisão do responsável.
+
 **Encaixar no limite** calcula uma escala viável e um limite superior numérico para a maior escala uniforme, mantendo o norte fixo. A busca subdivide o espaço de translação e escala e usa a distância assinada ao limite para descartar regiões impossíveis. A diferença é informada na interface e na exportação. Se o limite de busca for atingido, a interface informa a diferença restante. Os limites se referem aos polígonos traçados e à escala estimada da captura, sujeitos à precisão numérica e à revisão dos contornos.
 
 **Propor posições nesta escala** apresenta até quatro translações válidas, com contornos tracejados para comparação. A busca amostra posições e verifica as bordas completas de cada opção. A lista pode omitir opções entre pontos da grade.
@@ -71,5 +73,7 @@ Execute `npm ci`, `npm test` e `npm run smoke` com um servidor PHP/Apache ativo.
 As máscaras e os polígonos provisórios podem ser regenerados com `python tools/prepare_images.py`, `python tools/prepare_original.py` e `python tools/vectorize_surfaces.py`. São necessários Pillow, NumPy e OpenCV. Revise os resultados após a regeneração. Consulte `docs/QA.md`.
 
 Depois de vetorizar, execute `python tools/audit_surfaces.py` e `python -m unittest discover -s tests -p test_pixel_contours.py` para conferir a cobertura das máscaras originais.
+
+Para refazer o registro visual das três imagens, execute `python tools/register_reference.py`. O script atualiza o relatório e os parâmetros usados na interface. Uma alteração nas imagens exige nova conferência dos resultados.
 
 Three.js 0.170.0 está incluído localmente sob licença MIT em `assets/vendor/THREE-LICENSE.txt`.

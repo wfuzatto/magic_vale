@@ -74,6 +74,9 @@ try {
   assert.match((await sections).suggestedFilename(),/faixas.json$/);
   await page.locator('#reviewClose').click();
   await page.locator('#registration').click();
+  await page.waitForFunction(()=>document.getElementById('referenceMetrics').textContent.includes('pontos consistentes'));
+  await page.locator('#referenceRegistration').click();
+  await page.locator('#fitRegistrationView').click();
   await page.locator('#testRegistration').click();
   assert.match(await page.locator('#placementMetrics').textContent(),/Terreno livre/);
   await page.locator('#proposePlacements').click();

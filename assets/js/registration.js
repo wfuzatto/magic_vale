@@ -1,3 +1,4 @@
+import {referenceCalibration} from './reference-calibration.js';
 // Coordinates are pixels in the original Google Earth capture.
 export const boundary = [[22,196],[175,119],[542,64],[996,458],[962,736],
   [639,423],[361,505],[236,674],[200,665],[61,427]];
@@ -18,9 +19,12 @@ export function unprojectPlan([x,y], transform) {
   return [c*u-s*v,s*u+c*v];
 }
 export function defaultRegistration(northDegrees=15) {
-  const ratio=1090/1612;
-  return fitNorth([[370,435],[638,467],[941,613]],
-    [[198,279],[382,255],[613,303]].map(([x,y])=>[x/ratio,y/ratio]),northDegrees);
+  // Sufficient statistics from the matched reference features. The supplied
+  // geographic north remains fixed while fitting one scale and translation.
+  const {sourceMean:[u,v],targetMean:[x,y],dot,cross,denominator}=referenceCalibration;
+  const a=northDegrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),scale=(c*dot+s*cross)/denominator;
+  if(!(scale>0)) throw new Error('Rumo incompatível com a referência.');
+  return {scale,northDegrees,x:x-scale*(c*u+s*v),y:y-scale*(-s*u+c*v)};
 }
 // Least squares with a fixed north direction and a uniform scale.
 export function fitNorth(source, target, northDegrees=15) {

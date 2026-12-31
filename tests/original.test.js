@@ -34,5 +34,5 @@ test('sobreposição preserva coordenadas e escala métrica',()=>{
     const q=unprojectPlan(projectPlan(p,t),t);
     assert.ok(distance(p,q)<1e-8);
   }
-  assert.ok(Math.abs(registrationScale(t)-data.coordinateSystem.metersPerPixel)<0.001);
+  assert.ok(Math.abs(registrationScale(t)-data.coordinateSystem.metersPerPixel)<1e-8);
 });

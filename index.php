@@ -209,7 +209,11 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
         <label>Escala da planta <input id="planScale" type="range" min="0.1" max="2" step="0.001"></label>
         <label><input id="registrationGrid" type="checkbox" checked> Grade métrica</label>
         <p>Arraste a planta no terreno para deslocá-la.</p>
+        <button class="secondary" id="fitRegistrationView">Ajustar vista ao contorno</button>
         <button class="secondary" id="testRegistration">Reproduzir ensaio 0,43</button>
+        <button class="secondary" id="referenceRegistration">Reproduzir referência corrigida</button>
+        <p id="referenceMetrics" class="notice"></p>
+        <details><summary>Desvios da referência por região</summary><pre id="referenceRegions"></pre></details>
         <button class="secondary" id="matchPoints">Ajustar por pontos</button>
         <button class="secondary" id="fitBoundary">Encaixar no limite</button>
         <button class="secondary" id="proposePlacements">Propor posições nesta escala</button>
