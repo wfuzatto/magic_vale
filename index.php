@@ -111,6 +111,11 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
           <textarea id="reviewOutline" rows="4"></textarea>
         </label>
         <label id="reviewMeshFields">Malha fornecida em JSON <input id="reviewMesh" type="file" accept=".json,application/json"></label>
+        <div id="reviewBuilderFields" hidden>
+          <button class="secondary" id="meshTemplate" type="button">Preparar modelo de cotas</button>
+          <label>Cotas e materiais fornecidos em JSON <textarea id="reviewBuildSpec" rows="6" spellcheck="false"></textarea></label>
+          <button class="secondary" id="generateMesh" type="button">Gerar geometria para revisão</button>
+        </div>
         <label id="reviewImageField" hidden>Panorama do ambiente <input id="reviewImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <p id="reviewAssetStatus" role="status"></p>
         <label><input id="reviewApproveItem" type="checkbox"> Aprovo este elemento e seus dados</label>

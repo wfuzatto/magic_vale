@@ -33,6 +33,35 @@ try {
   await page.locator('#reviewOpen').click();
   assert.match(await page.locator('#reviewProgress').textContent(),/Produção pendente/);
   assert.equal(await page.locator('#approve-overlap').isDisabled(),true);
+  await page.locator('#meshTemplate').click();
+  const spec=await page.evaluate(async()=>{
+    const data=await (await fetch('assets/data/park.json')).json();
+    const p=data.structures[0].polygon;
+    return {mode:'volume',base:p.map(([u,v])=>[u,v,0]),roofZ:p.map(()=>4),
+      roofMaterial:{color:'#887766'},walls:p.map(()=>({color:'#aabbcc'}))};
+  });
+  await page.locator('#reviewBuildSpec').fill(JSON.stringify(spec));
+  await page.locator('#generateMesh').click();
+  assert.match(await page.locator('#reviewAssetStatus').textContent(),/Desvio amostrado/);
+  await page.locator('#reviewNotes').fill('Referência sintética de teste.');
+  await page.locator('#reviewApproveItem').check();
+  assert.ok(await page.locator('#reviewApproveItem').isChecked());
+  const rendered=await page.evaluate(async()=>{
+    const {buildReviewedMesh}=await import('./assets/js/mesh-builder.js');
+    const {createScene}=await import('./assets/js/technical-scene.js');
+    const data=await (await fetch('assets/data/park.json')).json(),p=data.structures[0].polygon;
+    const c=document.createElement('canvas');c.width=c.height=2;
+    c.getContext('2d').fillRect(0,0,2,2);
+    const mesh=buildReviewedMesh({kind:'construção',shape:'polygon',points:p},
+      {mode:'volume',base:p.map(([u,v])=>[u,v,0]),roofZ:p.map(()=>4),
+        roofMaterial:{texture:c.toDataURL()},walls:p.map(()=>({color:'#aabbcc'}))},data.coordinateSystem);
+    data.reviewItems={'TEST':{approved:true,mesh}};
+    const host=document.createElement('div');host.style.cssText='width:320px;height:180px';document.body.append(host);
+    const scene=createScene(host,data);
+    try {scene.move(p[0]);return (await scene.panoramaBlob()).size;}
+    finally {scene.dispose();host.remove();}
+  });
+  assert.ok(rendered>1000);
   const sections=page.waitForEvent('download');
   await page.locator('#reviewSections').click();
   assert.match((await sections).suggestedFilename(),/faixas.json$/);

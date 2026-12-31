@@ -1,6 +1,7 @@
 import {featuresOf,featureSummary,metricSections,contextKey,sourceFingerprint,pilotKey,stationPlan,itemReady,productionReady,validMesh,validImage,validOutline,outlineFeature,projectionDeviation} from './review-data.js';
 import {localCoordinates} from './archive.js';
 import {inspectPlacement,earthMetersPerPixel} from './registration.js';
+import {buildReviewedMesh,meshTemplate} from './mesh-builder.js';
 
 const $=id=>document.getElementById(id);
 function database() {
@@ -111,6 +112,8 @@ export async function mountReview(data,layout,onChange,registration) {
     $('reviewOutlineFields').hidden=!['symbol','line'].includes(f.shape);
     $('reviewOutline').value=r.outline?JSON.stringify(r.outline):'';
     $('reviewMeshFields').hidden=['caminho','ambiente'].includes(f.kind);
+    $('reviewBuilderFields').hidden=f.kind==='ambiente';
+    $('reviewBuildSpec').value=r.buildSpec?JSON.stringify(r.buildSpec,null,2):'';
     $('reviewImageField').hidden=f.kind!=='ambiente';
     $('reviewApproveItem').checked=!!r.approved;
     const reference=validOutline(r.outline,data.coordinateSystem)?outlineFeature(r.outline):f.shape==='polygon'?f:null;
@@ -191,12 +194,33 @@ export async function mountReview(data,layout,onChange,registration) {
     update();
   }
   for(const id of ['reviewNotes','reviewWidth','reviewElevations','reviewOutline']) $(id).onchange=edit;
+  $('reviewOutline').addEventListener('change',()=>{
+    const r=item();if(r.buildSpec) {delete r.mesh;r.approved=false;$('reviewApproveItem').checked=false;update();}
+  });
+  $('meshTemplate').onclick=()=>{
+    const r=item();r.buildSpec=meshTemplate(current(),r.outline);delete r.mesh;r.approved=false;
+    $('reviewApproveItem').checked=false;$('reviewBuildSpec').value=JSON.stringify(r.buildSpec,null,2);update();crop();
+    $('reviewAssetStatus').textContent='Preencha as cotas e materiais com dados confirmados.';
+  };
+  $('reviewBuildSpec').onchange=()=>{
+    const r=item();delete r.mesh;r.approved=false;$('reviewApproveItem').checked=false;
+    try {r.buildSpec=JSON.parse($('reviewBuildSpec').value);} catch {delete r.buildSpec;}
+    update();crop();
+  };
+  $('generateMesh').onclick=()=>{
+    const r=item();
+    try {
+      const spec=JSON.parse($('reviewBuildSpec').value);
+      const mesh=buildReviewedMesh(current(),spec,data.coordinateSystem,r.outline);
+      r.buildSpec=spec;r.mesh=mesh;r.approved=false;$('reviewApproveItem').checked=false;update();showItem();
+    } catch(e) {$('reviewAssetStatus').textContent=e.message;}
+  };
   $('reviewMesh').onchange=async()=>{
     const file=$('reviewMesh').files[0];if(!file) return;
     try {
       const mesh=JSON.parse(await file.text());
       if(!validMesh(mesh,data.coordinateSystem)) throw new Error('Malha inválida.');
-      item().mesh=mesh;item().approved=false;update();showItem();
+      item().mesh=mesh;delete item().buildSpec;item().approved=false;update();showItem();
     } catch(e) {$('reviewAssetStatus').textContent=e.message;}
     $('reviewMesh').value='';
   };

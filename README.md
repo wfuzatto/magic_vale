@@ -30,6 +30,8 @@ As revisões ficam no IndexedDB do navegador. Exporte a revisão em JSON para tr
 
 ### Malhas fornecidas
 
+Na revisão de cada elemento, **Preparar modelo de cotas** cria um formulário JSON com valores pendentes. Preencha com dados confirmados e use **Gerar geometria para revisão**. A geração não aprova o resultado. Para superfícies, informe `mode: "surface"`, `elevations` com uma lista de cotas por anel na ordem dos vértices da planta ou do contorno confirmado, e `material`. Para o terreno base, informe `rings` com anéis de pontos `[u,v,z]`. Para volumes simples, informe `mode: "volume"`, `base` com pontos `[u,v,z]`, `roofZ` com cotas na ordem dos vértices do contorno superior, `roofMaterial` e `walls` com um material por aresta. Os anéis não devem repetir o primeiro vértice no final. Cada material usa `{"color":"#RRGGBB"}` ou `{"texture":"data:image/...;base64,..."}`. Contornos complexos, trilhos e fachadas detalhadas podem exigir malhas externas. O gerador não deduz alturas, portas ou materiais da imagem aérea.
+
 O arquivo JSON de cada elemento usa `vertices` com listas `[u,v,z]`, sendo u,v pixels da planta original e z metros no datum local. `triangles` contém trios de índices a partir de zero. Informe `color` como `#RRGGBB` ou `texture` como uma URL de dados PNG, JPEG ou WebP e `uv` com pares entre 0 e 1 por vértice. Exemplo mínimo de formato
 
 ```json
@@ -37,6 +39,8 @@ O arquivo JSON de cada elemento usa `vertices` com listas `[u,v,z]`, sendo u,v p
 ```
 
 O exemplo ilustra o formato e não representa uma construção do parque. Para o ambiente de fundo, envie um panorama equiretangular 2:1. Para caminhos, trilhos e marcações circulares, informe também os contornos confirmados em pixels como uma lista de pares ou de anéis. O verde mostra o contorno fornecido e o magenta mostra a malha. Para construções, atrações, vegetação e demais superfícies, use referências aprovadas. A projeção ortográfica é comparada com os polígonos por amostragem. A tolerância não substitui levantamento ou revisão visual.
+
+Malhas importadas também aceitam `materials` e `materialIndices`, com um índice de material por triângulo. Texturas exigem `uv` por vértice. A geração de volumes simples interpola a cobertura entre vértices fornecidos e cria faces laterais entre os pontos da base e da cobertura. Use uma malha detalhada quando essa forma não representar o projeto aprovado.
 
 O manifesto de exportação contém identificador, pixels, coordenadas locais, altura da câmera, distância acumulada por percurso, tipo de estação e vizinhos. A câmera fica 1,60 m acima do piso local informado. A exportação usa imagens equiretangulares de 2048 × 1024 a partir da mesma cena.
 

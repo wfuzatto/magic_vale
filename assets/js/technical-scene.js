@@ -59,9 +59,18 @@ export function createScene(container,data,onMove) {
     g.setIndex(m.triangles.flat());
     if(m.uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(m.uv.flat(),2));
     g.computeVertexNormals();
-    const material=new THREE.MeshStandardMaterial({color:m.texture?0xffffff:(/^#[0-9a-f]{6}$/i.test(m.color || '')?m.color:0x888888),side:THREE.DoubleSide});
-    if(m.texture) {material.map=loader.load(m.texture,render);material.map.colorSpace=THREE.SRGBColorSpace;}
-    scene.add(new THREE.Mesh(g,material));
+    const makeMaterial=source=>{
+      const material=new THREE.MeshStandardMaterial({color:source.texture?0xffffff:(/^#[0-9a-f]{6}$/i.test(source.color || '')?source.color:0x888888),side:THREE.DoubleSide});
+      if(source.texture) {material.map=loader.load(source.texture,render);material.map.colorSpace=THREE.SRGBColorSpace;}
+      return material;
+    };
+    if(m.materials) {
+      let start=0;
+      for(let i=1;i<=m.materialIndices.length;i++) if(i===m.materialIndices.length || m.materialIndices[i]!==m.materialIndices[start]) {
+        g.addGroup(start*3,(i-start)*3,m.materialIndices[start]);start=i;
+      }
+      scene.add(new THREE.Mesh(g,m.materials.map(makeMaterial)));
+    } else scene.add(new THREE.Mesh(g,makeMaterial(m)));
   }
   manager.itemEnd('scene');
   function render() {
@@ -128,7 +137,7 @@ export function createScene(container,data,onMove) {
     dispose() {
       disposed=true;observer.disconnect();cancelAnimationFrame(frame);
       const geometries=new Set(),materials=new Set(),textures=new Set();
-      scene.traverse(o=>{if(o.geometry) geometries.add(o.geometry);if(o.material) materials.add(o.material);});
+      scene.traverse(o=>{if(o.geometry) geometries.add(o.geometry);if(o.material) for(const m of Array.isArray(o.material)?o.material:[o.material]) materials.add(m);});
       for(const m of materials) {for(const v of Object.values(m)) if(v?.isTexture) textures.add(v);m.dispose();}
       if(scene.background?.isTexture) textures.add(scene.background);
       for(const g of geometries) g.dispose();for(const t of textures) t.dispose();

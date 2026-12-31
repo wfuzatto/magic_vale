@@ -153,10 +153,18 @@ export function validMesh(mesh,system) {
     !mesh.triangles.every(t=>Array.isArray(t) && t.length===3 &&
       t.every(i=>Number.isInteger(i) && i>=0 && i<mesh.vertices.length) && new Set(t).size===3 &&
       nondegenerate(t.map(i=>mesh.vertices[i])))) return false;
-  if(mesh.texture && !(typeof mesh.texture==='string' && /^data:image\/(png|jpeg|webp);base64,/.test(mesh.texture))) return false;
-  if((mesh.texture || mesh.uv) && (!Array.isArray(mesh.uv) || mesh.uv.length!==mesh.vertices.length ||
+  if(mesh.texture && !validImage(mesh.texture)) return false;
+  if(mesh.materials!==undefined && (!Array.isArray(mesh.materials) || !mesh.materials.length ||
+    !mesh.materials.every(m=>m && (m.texture?validImage(m.texture):/^#[0-9a-f]{6}$/i.test(m.color || ''))) ||
+    !Array.isArray(mesh.materialIndices) || mesh.materialIndices.length!==mesh.triangles.length ||
+    !mesh.materialIndices.every(i=>Number.isInteger(i) && i>=0 && i<mesh.materials.length))) return false;
+  if((mesh.texture || mesh.materials?.some(m=>m.texture) || mesh.uv) && (!Array.isArray(mesh.uv) || mesh.uv.length!==mesh.vertices.length ||
     !mesh.uv.every(p=>Array.isArray(p) && p.length===2 && p.every(n=>finite(n) && n>=0 && n<=1)))) return false;
   return true;
+}
+export function hasMeshMaterials(mesh) {
+  return !!mesh && (Array.isArray(mesh.materials)?mesh.materials.length>0:
+    validImage(mesh.texture) || /^#[0-9a-f]{6}$/i.test(mesh.color || ''));
 }
 function nondegenerate([a,b,c]) {
   const u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]);
@@ -194,7 +202,7 @@ export function itemReady(feature,item,system,tolerance=Infinity) {
   const needsOutline=feature.shape==='symbol' || feature.shape==='line';
   if(needsOutline && !validOutline(item.outline,system)) return false;
   const reference=needsOutline?outlineFeature(item.outline):feature;
-  return validMesh(item.mesh,system) && (validImage(item.mesh.texture) || /^#[0-9a-f]{6}$/i.test(item.mesh.color || '')) &&
+  return validMesh(item.mesh,system) && hasMeshMaterials(item.mesh) &&
     (feature.shape==='base' || projectionDeviation(reference,item.mesh,system.metersPerPixel)<=tolerance);
 }
 function pathInOutline(points,rings) {
