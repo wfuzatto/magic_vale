@@ -44,17 +44,3 @@ pink = cv2.inRange(hsv, np.array([130, 50, 40]), np.array([175, 255, 255]))
 vegetation = cv2.max(green, pink)
 vegetation[(occupied > 0) | (clean > 0)] = 0
 Image.fromarray(cv2.GaussianBlur(vegetation, (5, 5), 0)).save(images / "vegetacao-original.png", optimize=True)
-mix = vegetation.astype(np.float32)[:, :, None] / 255
-terrain = np.array([184, 157, 128]) * (1 - mix) + np.array([104, 125, 70]) * mix
-rng = np.random.default_rng(42)
-noise = cv2.resize(rng.normal(0, 1, (20, 30)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
-Image.fromarray(np.clip(terrain + noise[:, :, None] * 5, 0, 255).astype(np.uint8)).save(images / "piso-original.jpg", quality=95)
-trees = []
-for y in range(35, 850, 12):
-    for x in range(155, 1160, 12):
-        u, v = x + int(rng.integers(-3, 4)), y + int(rng.integers(-3, 4))
-        if cv2.pointPolygonTest(outline, (u, v), True) < 5 or occupied[v, u]:
-            continue
-        if green[v-2:v+3, u-2:u+3].mean() > 165 and not clean[v, u]:
-            trees.append([u, v, round(float(rng.uniform(2.5, 4)), 2)])
-(root / "assets/data/trees-original.json").write_text(json.dumps(trees), encoding="utf-8")

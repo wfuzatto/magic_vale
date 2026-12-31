@@ -47,10 +47,6 @@ export function createEditor(data, original, onApply) {
     pts.forEach(([x,y],i)=>{
       ctx.fillStyle=i===vertex?'#ff4165':'#ffdf45';ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
     });
-    $('editorHeightLabel').hidden=!['structures','rides','coasters'].includes(entry.key);
-    $('editorHeight').value=entry.key==='coasters'?pts[vertex]?.[2]:(value.height||'');
-    $('editorRoofLabel').hidden=entry.key!=='structures';
-    if(entry.key==='structures') $('editorRoof').value=value.open?'open':value.roofType==='tile'?'tile':'flat';
     $('editorRadiusLabel').hidden=entry.key!=='rides';$('editorRadius').value=value.radius||'';
     const min=['structures','road','coasters'].includes(entry.key)?3:2;
     const canEdit=['paths','structures','road','coasters'].includes(entry.key);
@@ -85,20 +81,6 @@ export function createEditor(data, original, onApply) {
   };
   canvas.onpointermove=e=>{if(drag===e.pointerId){moveVertex(vertex,position(e));draw();}};
   canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
-  $('editorHeight').onchange=()=>{
-    const n=Number($('editorHeight').value), {entry,value}=item();
-    if(!(n>=0.1 && n<150)) {draw();return;}
-    snapshot();if(entry.key==='coasters') points()[vertex][2]=n;else value.height=n;draw();
-  };
-  $('editorRoof').onchange=()=>{
-    const {entry,value}=item();
-    if(entry.key!=='structures') return;
-    snapshot();
-    const type=$('editorRoof').value;
-    value.open=type==='open';
-    value.roofType=type==='tile'?'tile':'flat';
-    draw();
-  };
   $('editorRadius').onchange=()=>{
     const n=Number($('editorRadius').value);if(!(n>=1 && n<=300)){draw();return;}
     snapshot();item().value.radius=n;draw();
@@ -108,7 +90,6 @@ export function createEditor(data, original, onApply) {
     const at=entry.key==='paths' && vertex===pts.length-1 ? vertex-1 : vertex;
     const a=pts[at], b=pts[(at+1)%pts.length];
     const p=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-    if(entry.key==='coasters') p.push((a[2]+b[2])/2);
     pts.splice(at+1,0,p);vertex=at+1;draw();
   };
   $('removeVertex').onclick=()=>{snapshot();points().splice(vertex,1);vertex=Math.max(0,vertex-1);draw();};

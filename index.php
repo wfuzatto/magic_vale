@@ -34,7 +34,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
         </div>
         <div class="map-layers">
           <label><input type="checkbox" id="showPaths" checked> Percursos</label>
-          <label><input type="checkbox" id="showSections"> Cortes de 10 m</label>
+          <label><input type="checkbox" id="showSections"> Faixas métricas</label>
           <?php if ($originalLayout): ?>
           <label><input type="checkbox" id="showOverlay"> Sobrepor no terreno</label>
           <?php endif; ?>
@@ -45,6 +45,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <div id="walkView" class="view" hidden>
         <div id="scene"></div>
         <div id="hotspots"></div>
+        <div class="technical-label" id="technicalLabel">Vista técnica · elementos pendentes sem volume</div>
         <div class="compass" id="compass">N ↑</div>
         <div class="mini-map">
           <button id="miniToggle" aria-expanded="true">Mapa do passeio</button>
@@ -73,27 +74,80 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       </div>
       <button class="primary" id="startWalk">Entrar no passeio 360° <span>→</span></button>
       <button class="secondary" id="backMap" hidden>Voltar ao mapa</button>
-      <button class="secondary" id="savePanorama" hidden>Salvar panorama 360°</button>
-      <button class="secondary" id="batchPanoramas" hidden>Exportar todos os panoramas</button>
+      <button class="secondary" id="savePanorama" hidden>Salvar prévia técnica 360°</button>
+      <button class="secondary" id="pilotPanoramas" hidden>Exportar piloto técnico</button>
+      <button class="secondary" id="batchPanoramas" hidden>Exportar produção aprovada</button>
       <h2>Locais do parque</h2>
       <div id="places" class="places"></div>
       <button class="secondary" id="original">Consultar planta original</button>
       <button class="secondary" id="registration">Conferir encaixe no terreno</button>
       <button class="secondary" id="editGeometry">Editar elementos</button>
+      <button class="secondary" id="reviewOpen">Revisão técnica e aprovações</button>
       <button class="secondary" id="measure">Medir e calibrar</button>
       <p id="calibrationStatus" class="notice">Escala estimada.</p>
-      <p class="notice">Prévia 3D com alturas e percursos estimados. A implantação segue a referência enviada. A escala e as fachadas aguardam levantamento e aprovação.</p>
+      <p class="notice">Vista técnica com contornos estimados. Volumes e materiais aparecem somente quando fornecidos e aprovados. A produção depende da revisão e do piloto.</p>
     </aside>
   </main>
   <dialog id="planDialog">
     <div class="dialog-head"><strong>Planta original</strong><button id="closeDialog" aria-label="Fechar">×</button></div>
     <img src="assets/images/planta-original.jpeg" alt="Planta original de implantação do Magic Vale">
   </dialog>
+  <dialog id="reviewDialog">
+    <div class="dialog-head"><strong>Revisão técnica</strong><button id="reviewClose" aria-label="Fechar">×</button></div>
+    <p id="reviewProgress" role="status"></p>
+    <div class="review-grid">
+      <div>
+        <label>Elemento <select id="reviewItem"></select></label>
+        <canvas id="reviewCrop" width="560" height="340" aria-label="Recorte do elemento na planta"></canvas>
+        <p id="reviewSummary"></p><p id="reviewQuestion"></p>
+      </div>
+      <div>
+        <label>Referências e decisões <textarea id="reviewNotes" rows="4"></textarea></label>
+        <div id="reviewPathFields" hidden>
+          <label>Largura confirmada em metros <input id="reviewWidth" type="number" min="0.01" step="any"></label>
+          <label>Cotas do piso por vértice, em metros, como lista JSON <textarea id="reviewElevations" rows="3"></textarea></label>
+        </div>
+        <label id="reviewOutlineFields" hidden>Contorno confirmado em pixels, como lista JSON de pares u,v ou de anéis
+          <textarea id="reviewOutline" rows="4"></textarea>
+        </label>
+        <label id="reviewMeshFields">Malha fornecida em JSON <input id="reviewMesh" type="file" accept=".json,application/json"></label>
+        <label id="reviewImageField" hidden>Panorama do ambiente <input id="reviewImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <p id="reviewAssetStatus" role="status"></p>
+        <label><input id="reviewApproveItem" type="checkbox"> Aprovo este elemento e seus dados</label>
+      </div>
+    </div>
+    <h2>Etapas de aprovação</h2>
+    <label>Largura proposta das faixas em metros <input id="bandMeters" type="number" min="0.1" max="20" step="0.1"></label>
+    <label>Tolerância proposta em metros <input id="toleranceMeters" type="number" min="0.001" step="any"></label>
+    <p id="resolutionNote"></p>
+    <label>Medida real e referência usadas para calibrar a planta <textarea id="scaleEvidence" rows="2"></textarea></label>
+    <p id="overlapStatus"></p>
+    <button class="secondary" id="reviewSections">Exportar cortes horizontais</button>
+    <div class="review-checks">
+      <label><input id="approve-overlap" type="checkbox"> Aprovo a sobreposição, os cortes externos e a escala</label>
+      <label><input id="approve-sections" type="checkbox"> Aprovo as faixas e tolerâncias propostas</label>
+      <label><input id="approve-flat" type="checkbox"> Aprovo a prévia plana onde não há cotas levantadas</label>
+      <label><input id="approve-coverage" type="checkbox"> Conferi a cobertura dos elementos, contornos e limites</label>
+      <label><input id="approve-exceptions" type="checkbox" disabled> Aprovo as estações adicionais e finais do percurso</label>
+      <label><input id="approve-pilot" type="checkbox" disabled> Aprovo o piloto exportado</label>
+    </div>
+    <details><summary>Estações adicionais propostas</summary><pre id="exceptionList"></pre></details>
+    <p id="pilotReviewStatus"></p>
+    <button class="secondary" id="reviewExport">Exportar revisão</button>
+    <label>Importar revisão <input id="reviewImport" type="file" accept=".json,application/json"></label>
+    <p id="reviewStatus" role="status"></p>
+  </dialog>
   <dialog id="batchDialog">
     <strong>Exportação de panoramas</strong>
     <p id="batchStatus" role="status"></p>
     <progress id="batchProgress" value="0" max="1"></progress>
     <button class="secondary" id="cancelBatch">Cancelar exportação</button>
+  </dialog>
+  <dialog id="pilotDialog">
+    <div class="dialog-head"><strong>Trecho-piloto proposto</strong><button id="closePilot" aria-label="Fechar">×</button></div>
+    <p id="pilotSummary"></p>
+    <p>Confira as estações no mapa e selecione outro ponto se desejar outro trecho.</p>
+    <button class="primary" id="confirmPilot">Gerar piloto técnico</button>
   </dialog>
   <dialog id="editorDialog">
     <div class="dialog-head"><strong>Editar geometria da prévia</strong><button id="closeEditor" aria-label="Fechar">×</button></div>
@@ -102,10 +156,6 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <canvas id="editorCanvas" width="820" height="520" aria-label="Editor de pontos do parque"></canvas>
       <div class="registration-tools">
         <label>Elemento <select id="editorItem"></select></label>
-        <label id="editorHeightLabel">Altura em metros <input id="editorHeight" type="number" min="0.1" max="149" step="0.1"></label>
-        <label id="editorRoofLabel">Cobertura
-          <select id="editorRoof"><option value="flat">Plana</option><option value="tile">Telha</option><option value="open">Pavilhão aberto</option></select>
-        </label>
         <label id="editorRadiusLabel">Raio em pixels <input id="editorRadius" type="number" min="1" max="300" step="1"></label>
         <button class="secondary" id="addVertex">Adicionar ponto</button>
         <button class="secondary" id="removeVertex">Remover ponto</button>
@@ -126,8 +176,10 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
       <div class="registration-tools">
         <label>Fundo <select id="registrationBase"><option value="earth">Google Earth</option><option value="reference">Referência corrigida</option></select></label>
         <label>Opacidade da planta <input id="planOpacity" type="range" min="0" max="100" value="65"></label>
-        <label>Escala da planta <input id="planScale" type="range" min="0.5" max="1.5" step="0.001"></label>
+        <label>Escala da planta <input id="planScale" type="range" min="0.1" max="2" step="0.001"></label>
+        <label><input id="registrationGrid" type="checkbox" checked> Grade métrica</label>
         <p>Arraste a planta no terreno para deslocá-la.</p>
+        <button class="secondary" id="testRegistration">Reproduzir ensaio 0,43</button>
         <button class="secondary" id="matchPoints">Ajustar por pontos</button>
         <button class="secondary" id="fitBoundary">Encaixar no limite</button>
         <canvas id="sourceCanvas" width="1206" height="898" aria-label="Selecionar ponto na planta original" hidden></canvas>
@@ -138,6 +190,12 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
         <p id="registrationResult" role="status"></p>
       </div>
     </div>
+    <h2>Medidas estimadas do contorno</h2>
+    <p id="placementMetrics"></p>
+    <label>Ampliar região <select id="registrationFocus"><option value="outline">Contorno completo</option></select></label>
+    <p id="focusMetrics"></p>
+    <canvas id="criticalCrop" width="640" height="280" aria-label="Ampliação do ponto crítico"></canvas>
+    <p>Linhas magenta indicam cortes externos propostos para aprovação. A ampliação destaca o maior afastamento externo ou a menor folga da região.</p>
   </dialog>
   <dialog id="calibrationDialog">
     <form id="calibrationForm">

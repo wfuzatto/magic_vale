@@ -1,10 +1,12 @@
-import { buildGraph, nearestNode, bearing, distance, horizontalSections, calibrate } from './graph.js';
-import { createScene } from './scene.js';
+import { buildGraph, nearestNode, bearing, distance, horizontalSections, calibrate,pilotStations } from './graph.js';
+import { createScene } from './technical-scene.js';
 import {createEditor} from './editor.js';
 import {geometryOf,geometryKeys,validateGeometry} from './editor-data.js';
 import {ZipArchive,localCoordinates} from './archive.js';
 import {readRegistration,registrationScale,drawOverlay,loadOverlay} from './overlay.js';
 import {boundary,unprojectPlan} from './registration.js';
+import {mountReview} from './review-ui.js';
+import {toSection,fromSection} from './review-data.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
@@ -12,6 +14,7 @@ let data, graph, image, selected, activePlace = 0, mode = 'map', scene, transfor
 let pan = { x: 0, y: 0 }, drag = null, lookDrag = null;
 let measuring = false, measurePoints = [], defaults;
 let overlayImages=null, overlayTransform=null, overlayVisible=false;
+let review=null;
 const originalLayout = document.body.dataset.layout === 'original';
 const suffix = originalLayout ? '-original' : '';
 const calibrationKey = 'magic-vale-calibration-v1' + suffix;
@@ -55,17 +58,22 @@ function drawMap() {
   if(overlayVisible && overlayImages) drawOverlay(ctx,overlayImages.earth,overlayImages.cutout,overlayTransform);
   else ctx.drawImage(image, 0, 0, width, height);
   if ($('showSections').checked) {
-    ctx.lineWidth = 1 / scale;
-    for (let y = 10 / metersPerPixel; y < height; y += 10 / metersPerPixel) {
-      ctx.strokeStyle = '#f5ce61aa';
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-      ctx.strokeStyle = '#ff8c3c';
-      for (const item of data.structures) {
-        for (const [left, right] of horizontalSections(item.polygon, y)) {
-          ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
-        }
+    const system=data.coordinateSystem,proposed=review?.state().bandMeters || 1;
+    const step=proposed*Math.max(1,Math.ceil(4*system.metersPerPixel/(scale*proposed)));
+    const corners=[[0,0],[width,0],[0,height],[width,height]].map(p=>toSection(p,system));
+    const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]),left=Math.min(...xs),right=Math.max(...xs);
+    ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();ctx.lineWidth=1/scale;
+    const polygons=(review?.features() || []).filter(f=>f.shape==='polygon')
+      .map(f=>(f.rings || [f.points]).map(r=>r.map(p=>toSection(p,system))));
+    for(let y=Math.ceil(Math.min(...ys)/step)*step;y<=Math.max(...ys);y+=step) {
+      ctx.strokeStyle=Math.abs(y/10-Math.round(y/10))<1e-6?'#f5ce61dd':'#f5ce6155';
+      ctx.beginPath();ctx.moveTo(...fromSection([left,y],system));ctx.lineTo(...fromSection([right,y],system));ctx.stroke();
+      ctx.strokeStyle='#ff8c3c';
+      for(const rings of polygons) for(const ring of rings) for(const [a,b] of horizontalSections(ring,y)) {
+        ctx.beginPath();ctx.moveTo(...fromSection([a,y],system));ctx.lineTo(...fromSection([b,y],system));ctx.stroke();
       }
     }
+    ctx.restore();
   }
   if ($('showPaths').checked) {
     ctx.lineWidth = 2 / scale; ctx.strokeStyle = '#72f2b0'; ctx.lineJoin = 'round';
@@ -122,9 +130,22 @@ function applyGeometry(geometry) {
   if(mode==='walk') changeMode('map');
   if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
   for(const key of geometryKeys) data[key]=structuredClone(geometry[key]);
+  if(review) {review.refresh();syncReview(review.state());}
   graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
   try {localStorage.setItem(geometryKey,JSON.stringify(geometry));} catch {}
   listPlaces();choose(nearestNode(graph.nodes,data.places[0].point),0);
+}
+function syncReview(state) {
+  if(mode==='walk') changeMode('map');
+  if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
+  for(const path of data.paths) {
+    const item=state.items[path.id];
+    if(item?.approved && Array.isArray(item.elevations)) path.elevations=[...item.elevations];
+    else delete path.elevations;
+  }
+  data.reviewItems=state.items;
+  graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
+  if(selected) choose(nearestNode(graph.nodes,selected.point),activePlace);
 }
 function setZoom(next, cx, cy) {
   if (!transform) return;
@@ -141,6 +162,11 @@ function setZoom(next, cx, cy) {
 }
 function changeMode(next) {
   if (!data) return;
+  if(next==='walk' && !review?.canWalk()) {
+    $('reviewOpen').click();
+    $('reviewStatus').textContent='Aprove a prévia plana para abrir a vista técnica.';
+    return;
+  }
   if(next==='walk' && measuring) {measuring=false;measurePoints=[];updateMeasureHint();}
   if (next === 'walk' && !scene) {
     try {
@@ -162,19 +188,21 @@ function changeMode(next) {
   $('walkMode').setAttribute('aria-pressed', String(next === 'walk'));
   $('startWalk').hidden = next === 'walk'; $('backMap').hidden = next !== 'walk';
   $('savePanorama').hidden = next !== 'walk';
+  $('pilotPanoramas').hidden = next !== 'walk';
   $('batchPanoramas').hidden = next !== 'walk';
   if (next === 'map') drawMap();
   else {
+    $('technicalLabel').textContent=review?.ready()?'Cena aprovada':'Vista técnica · elementos pendentes sem volume';
     scene.resize();
     const neighbor = graph.nodes[selected.neighbors[0]];
-    scene.move(selected.point, neighbor ? bearing(selected.point, neighbor.point) : 0);
+    scene.move(selected.point, neighbor ? bearing(selected.point, neighbor.point) : 0,0,selected.floorZ);
   }
 }
 function goTo(id) {
   if (!selected.neighbors.includes(id)) return;
   const previous = selected;
   selected = graph.nodes[id]; activePlace = -1; updatePanel();
-  scene.move(selected.point, bearing(previous.point, selected.point));
+  scene.move(selected.point, bearing(previous.point, selected.point),0,selected.floorZ);
 }
 function updateHotspots() {
   if (!scene || mode !== 'walk' || !selected) return;
@@ -217,7 +245,7 @@ $('miniCanvas').addEventListener('click', e => {
   if (distance(n.point,p)*data.coordinateSystem.metersPerPixel > 12) return;
   choose(n);
   const other = graph.nodes[n.neighbors[0]];
-  scene.move(n.point, other ? bearing(n.point,other.point) : 0);
+  scene.move(n.point, other ? bearing(n.point,other.point) : 0,0,n.floorZ);
 });
 function bindLook() {
   const c = scene.canvas;
@@ -341,6 +369,7 @@ function openCalibration() {
 function applyCalibration(settings, persist=true) {
   const oldPoint=selected?.point;
   Object.assign(data.coordinateSystem,settings);
+  if(review) {review.refresh();syncReview(review.state());}
   graph=buildGraph(data.paths,data.coordinateSystem.metersPerPixel,data.coordinateSystem.stationSpacing);
   if(scene) {scene.dispose();scene=null;$('scene').replaceChildren();}
   try {
@@ -377,47 +406,67 @@ $('savePanorama').onclick = async () => {
   const button = $('savePanorama'), id = selected.id + 1;
   button.disabled = true; button.textContent = 'Gerando panorama…';
   try {
-    const blob = await scene.panoramaBlob(), url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = 'magic-vale-estacao-' + id + '.png';
+    const blob = await scene.panoramaBlob(true), url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = 'previa-tecnica-estacao-' + id + '.png';
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (e) { fail('Não foi possível exportar o panorama.'); }
-  finally { button.disabled = false; button.textContent = 'Salvar panorama 360°'; }
+  finally { button.disabled = false; button.textContent = 'Salvar prévia técnica 360°'; }
 };
-$('batchPanoramas').onclick=async()=>{
+let plannedPilot=null;
+async function exportPanoramas(pilot) {
   if(!scene || mode!=='walk') return;
+  if(pilot ? !review?.pilotAllowed() : !review?.ready()) {
+    fail(pilot?'Aprove as etapas, o piso e o ambiente antes do piloto.':'A produção aguarda as aprovações técnicas e do piloto.');
+    return;
+  }
   const dialog=$('batchDialog'),progress=$('batchProgress'),status=$('batchStatus');
-  const originalYaw=scene.yaw,originalPitch=scene.pitch, archive=new ZipArchive(), origin=data.places[0].point;
+  const originalYaw=scene.yaw,originalPitch=scene.pitch, archive=new ZipArchive(), origin=data.coordinateSystem.originPixels || [0,0];
+  const technicalPilot=pilot && !review.sceneComplete();
   let cancelled=false;
   const cancel=e=>{e?.preventDefault();cancelled=true;status.textContent='Finalizando cancelamento…';};
   $('cancelBatch').onclick=cancel;dialog.oncancel=cancel;
-  progress.max=graph.nodes.length;progress.value=0;status.textContent='Preparando exportação…';dialog.showModal();
+  const stations=pilot?plannedPilot.nodes:graph.nodes,seen=new Set(stations.map(n=>n.id));
+  progress.max=stations.length;progress.value=0;status.textContent='Preparando exportação…';dialog.showModal();
   try {
-    const manifest={version:1,estimated:true,coordinateSystem:'Local ENU em metros',
+    const manifest={...data.coordinateSystem,version:2,estimated:technicalPilot,pilot,coordinateSystem:'Local ENU em metros',
       panoramaCenterHeading:(data.coordinateSystem.northYawDegrees+360)%360,
-      originPixels:origin,...data.coordinateSystem,stations:[]};
-    for(const node of graph.nodes) {
+      originPixels:origin,stations:[]};
+    for(const node of stations) {
       if(cancelled) break;
-      scene.move(node.point,0);
-      const blob=await scene.panoramaBlob();
+      scene.move(node.point,0,0,node.floorZ);
+      const blob=await scene.panoramaBlob(technicalPilot);
       const name='panoramas/estacao-'+String(node.id+1).padStart(4,'0')+'.png';
       await archive.add(name,blob);
       const en=localCoordinates(node.point,origin,data.coordinateSystem.metersPerPixel,data.coordinateSystem.northYawDegrees);
       manifest.stations.push({id:node.id+1,file:name,pixel:node.point,east:en.east,north:en.north,
-        height:data.coordinateSystem.cameraHeight,neighbors:node.neighbors.map(n=>n+1)});
+        z:node.floorZ+data.coordinateSystem.cameraHeight,height:data.coordinateSystem.cameraHeight,
+        visits:node.visits,neighbors:node.neighbors.filter(n=>!pilot || seen.has(n)).map(n=>n+1)});
       progress.value=manifest.stations.length;
-      status.textContent=progress.value+' de '+graph.nodes.length+' panoramas';
+      status.textContent=progress.value+' de '+stations.length+' panoramas';
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(!cancelled) {
       await archive.add('manifest.json',new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}));
       const url=URL.createObjectURL(archive.finish()),a=document.createElement('a');
-      a.href=url;a.download='magic-vale-panoramas.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      a.href=url;a.download=pilot?'magic-vale-piloto-tecnico.zip':'magic-vale-producao.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      if(pilot) await review.markPilot(stations,!technicalPilot);
     }
   } catch(e) {fail('Falha na exportação dos panoramas: '+e.message);}
   finally {
-    scene.move(selected.point,originalYaw,originalPitch);dialog.oncancel=null;dialog.close();
+    scene.move(selected.point,originalYaw,originalPitch,selected.floorZ);dialog.oncancel=null;dialog.close();
   }
+}
+$('pilotPanoramas').onclick=()=>{
+  if(!scene || !review?.pilotAllowed()) {fail('Aprove as etapas, o piso e o ambiente antes do piloto.');return;}
+  plannedPilot=pilotStations(graph,selected,data.coordinateSystem.metersPerPixel);
+  $('pilotSummary').textContent=plannedPilot.nodes.length+' estações: '+
+    plannedPilot.nodes.map(n=>n.id+1).join(', ')+'. '+(plannedPilot.curve?'Curva incluída. ':'Sem curva identificada. ')+
+    (plannedPilot.branch?'Bifurcação incluída.':'Sem bifurcação identificada.');
+  $('pilotDialog').showModal();
 };
+$('closePilot').onclick=()=>$('pilotDialog').close();
+$('confirmPilot').onclick=()=>{$('pilotDialog').close();if(plannedPilot) exportPanoramas(true);};
+$('batchPanoramas').onclick=()=>exportPanoramas(false);
 $('original').onclick = () => $('planDialog').showModal();
 $('closeDialog').onclick = () => $('planDialog').close();
 $('planDialog').addEventListener('click', e => { if (e.target === $('planDialog')) $('planDialog').close(); });
@@ -437,9 +486,14 @@ async function init() {
         $('calibrationStatus').textContent='Escala calibrada neste navegador.';
       }
     } catch {}
-    const trees = await fetch('assets/data/trees' + suffix + '.json');
-    if (!trees.ok) throw new Error('Vegetação indisponível');
-    data.trees = await trees.json();
+    const surfaces=await fetch('assets/data/surfaces'+suffix+'.json');
+    if(!surfaces.ok) throw new Error('Superfícies indisponíveis');
+    data.surfaces=await surfaces.json();
+    if(originalLayout) {
+      const access=await fetch('assets/data/access-original.json');
+      if(!access.ok) throw new Error('Acessos indisponíveis');
+      data.roadOutline=await access.json();
+    }
     const original=geometryOf(data);
     try {
       const saved=JSON.parse(localStorage.getItem(geometryKey));
@@ -451,6 +505,10 @@ async function init() {
     image = new Image();
     image.src = 'assets/images/' + (data.assets?.map || 'implantacao-mapa.png');
     await image.decode();
+    review=await mountReview(data,originalLayout?'original':'implantation',syncReview,readRegistration);
+    $('registrationDialog').addEventListener('close',()=>{
+      review.refresh();syncReview(review.state());
+    });
     $('miniCanvas').height = Math.round(410 * data.coordinateSystem.height / data.coordinateSystem.width);
     listPlaces();
     createEditor(data,original,applyGeometry);

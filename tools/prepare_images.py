@@ -20,29 +20,6 @@ for item in data["structures"]:
 for ride in data["rides"]:
     cv2.circle(mask, tuple(ride["center"]), ride["radius"], 255, -1)
 mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))
-rng = np.random.default_rng(42)
-
-# Identify green canopy candidates only inside the visible park footprint.
-outline = np.array([[20,120],[48,70],[140,30],[275,12],[330,48],[370,60],
-    [405,95],[450,145],[500,175],[540,208],[600,250],[650,255],[675,197],
-    [723,146],[742,158],[724,218],[693,274],[667,361],[649,430],[620,423],
-    [585,430],[540,400],[480,336],[438,301],[390,300],[344,306],[295,332],
-    [245,382],[215,431],[193,447],[163,419],[119,338],[77,241],[48,177]], np.int32)
-green = (rgb[:,:,1].astype(float) > rgb[:,:,0]*1.04) & (rgb[:,:,1].astype(float) > rgb[:,:,2]*1.08)
-occupied = mask.copy()
-for path in data["paths"]:
-    cv2.polylines(occupied, [np.array(path["points"], np.int32)], False, 255, 9)
-random = np.random.default_rng(17)
-trees = []
-for v in range(18, 445, 9):
-    for u in range(24, 740, 9):
-        x, y = u + int(random.integers(-2, 3)), v + int(random.integers(-2, 3))
-        if cv2.pointPolygonTest(outline, (x,y), True) < 5 or occupied[y,x]:
-            continue
-        if green[y-2:y+3,x-2:x+3].mean() > 0.65:
-            trees.append([x,y,round(float(random.uniform(2.5,4.0)),2)])
-(root / "assets/data/trees.json").write_text(json.dumps(trees), encoding="utf-8")
-
 # Water is derived from the blue pixels of the supplied plan, within its two
 # visible water regions. The outer lake is deliberately outside these regions.
 hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -85,14 +62,6 @@ vegetation[mask>0]=0
 vegetation[clean>0]=0
 vegetation=cv2.GaussianBlur(vegetation,(5,5),0)
 Image.fromarray(vegetation).save(images / "vegetacao-mask.png",optimize=True)
-mix=vegetation.astype(np.float32)[:,:,None]/255.0
-grass=np.array([104,125,70],np.float32)
-soil=np.array([184,157,128],np.float32)
-terrain=soil*(1-mix)+grass*mix
-noise=cv2.resize(rng.normal(0,1,(16,25)).astype(np.float32),(820,520),interpolation=cv2.INTER_CUBIC)
-terrain=np.clip(terrain+noise[:,:,None]*5,0,255).astype(np.uint8)
-Image.fromarray(terrain).save(images / "piso-preview.jpg",quality=95)
-
 # The outline follows the visible outer road and access areas in the original
 # plan. It is an approximate tracing and remains editable here.
 plan = Image.open(images / "planta-original.jpeg").convert("RGBA")

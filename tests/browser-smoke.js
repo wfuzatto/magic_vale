@@ -7,6 +7,11 @@ const browser = await chromium.launch({ executablePath, headless: true,
   args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
+async function approveFlat() {
+  await page.locator('#reviewOpen').click();
+  await page.locator('#approve-flat').check();
+  await page.locator('#reviewClose').click();
+}
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
@@ -25,7 +30,16 @@ try {
   await page.locator('#original').click();
   assert.ok(await page.locator('#planDialog').isVisible());
   await page.locator('#closeDialog').click();
+  await page.locator('#reviewOpen').click();
+  assert.match(await page.locator('#reviewProgress').textContent(),/Produção pendente/);
+  assert.equal(await page.locator('#approve-overlap').isDisabled(),true);
+  const sections=page.waitForEvent('download');
+  await page.locator('#reviewSections').click();
+  assert.match((await sections).suggestedFilename(),/faixas.json$/);
+  await page.locator('#reviewClose').click();
   await page.locator('#registration').click();
+  await page.locator('#testRegistration').click();
+  assert.match(await page.locator('#placementMetrics').textContent(),/Terreno livre/);
   await page.locator('#fitBoundary').click();
   assert.match(await page.locator('#registrationResult').textContent(),/fora do limite: 0 de/);
   const registrationDownload=page.waitForEvent('download');
@@ -35,16 +49,13 @@ try {
   await page.locator('#closeRegistration').click();
   await page.locator('#editGeometry').click();
   await page.locator('#editorItem').selectOption('10');
-  await page.locator('#editorHeight').fill('9');
-  await page.locator('#editorHeight').blur();
-  await page.locator('#editorRoof').selectOption('flat');
+  await page.locator('#addVertex').click();
   await page.locator('#applyEdit').click();
   assert.equal(await page.locator('#editorDialog').isVisible(),false);
   await page.reload();
   await page.locator('#editGeometry').click();
   await page.locator('#editorItem').selectOption('10');
-  assert.equal(await page.locator('#editorHeight').inputValue(),'9');
-  assert.equal(await page.locator('#editorRoof').inputValue(),'flat');
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('magic-vale-geometry-v1')).structures[0].polygon.length>10));
   await page.locator('#resetEdit').click();
   await page.locator('#applyEdit').click();
   await page.locator('#measure').click();
@@ -59,6 +70,10 @@ try {
   await page.locator('#places button').first().waitFor();
   assert.match(await page.locator('#calibrationStatus').textContent(), /calibrada/);
   await page.locator('#startWalk').click();
+  assert.equal(await page.locator('#reviewDialog').isVisible(),true);
+  await page.locator('#approve-flat').check();
+  await page.locator('#reviewClose').click();
+  await page.locator('#startWalk').click();
   await page.locator('#scene canvas').waitFor({ state: 'visible', timeout: 30000 });
   await page.locator('.hotspot').first().waitFor({ state: 'visible', timeout: 30000 });
   const before = await page.locator('#pointDetails').textContent();
@@ -69,8 +84,9 @@ try {
   const download = await downloadPromise;
   assert.ok(download.suggestedFilename().endsWith('.png'));
   await page.locator('#batchPanoramas').click();
-  await page.locator('#cancelBatch').click();
-  await page.locator('#batchDialog').waitFor({state:'hidden',timeout:60000});
+  assert.match(await page.locator('#error').textContent(),/produção/i);
+  await page.locator('#mapMode').click();
+  await page.locator('#startWalk').click();
   await page.locator('#scene canvas').focus();
   await page.keyboard.press('ArrowLeft');
   await page.locator('#backMap').click();
@@ -91,6 +107,7 @@ try {
   await page.locator('#closeRegistration').click();
   await page.locator('#useOverlayScale').click();
   await page.locator('#showOverlay').uncheck();
+  await approveFlat();
   await page.locator('#editGeometry').click();
   assert.equal(await page.locator('#editorCanvas').getAttribute('width'),'1206');
   await page.locator('#closeEditor').click();

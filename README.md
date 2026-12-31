@@ -1,58 +1,55 @@
 # Magic Vale
 
-Mapa interativo e passeio panorâmico para navegador, com PHP e arquivos estáticos. A aplicação abre a implantação corrigida fornecida como referência visual. O link **Explorar planta original** abre a planta original com geometria e passeio próprios.
+Aplicação PHP e JavaScript para consultar a planta, conferir o encaixe no terreno e preparar um passeio 360° a partir de uma única cena. A planta original é a referência de desenho. A imagem corrigida é uma referência visual de posicionamento e permanece disponível na abertura.
 
-## Recursos
+## Estado da implantação
 
-- Mapa com zoom, deslocamento, seleção de estações, percursos e cortes horizontais.
-- Passeio 3D em WebGL com visão livre, setas entre estações, bússola aproximada e minimapa.
-- Exportação de panorama equiretangular PNG de 2048 × 1024 em cada estação.
-- Exportação em lote dos panoramas em ZIP com `manifest.json`, coordenadas locais e conexões entre estações. A geração usa memória do navegador e pode levar vários minutos.
-- Conferência da planta original sobre o terreno, com opacidade, escala uniforme, norte fixo, ajuste por pontos e exportação do encaixe.
-- Medição entre dois pontos e calibração local da escala e do rumo. A configuração pode ser exportada.
-- Editor de vértices, alturas, coberturas e raios para revisar caminhos, construções e atrações. A edição valida a conexão dos caminhos e a passagem pelas estruturas cadastradas.
-- Na planta original, **Sobrepor no terreno** mostra a imagem recortada sobre a captura do Google Earth, com o limite amarelo. O mapa permite usar o ajuste salvo em **Conferir encaixe no terreno**. **Usar escala do encaixe** aplica a escala estimada ao passeio da planta original neste navegador.
-- Rede de percursos amostrada a cada 10 m, com estações adicionais nos encontros e finais. Câmera a 1,60 m do piso plano de prévia.
-- Interface adaptada para mouse, teclado e toque. A navegação 3D requer WebGL 2.
+Os contornos cadastrados, as regiões extraídas das imagens e os caminhos são aproximações para revisão. As alturas não fornecidas permanecem pendentes. A vista técnica projeta a planta no piso e mostra volumes apenas a partir de malhas fornecidas e aprovadas. O panorama técnico recebe uma marca visível. A produção fica bloqueada enquanto houver pendências.
 
-## XAMPP
+A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamente 0,307325 m/px da captura. A barra e o perímetro produzem valores diferentes. A escala real da prancha ainda precisa de uma medida independente. O ensaio de 0,43, o ajuste por marcos e a busca numérica de encaixe são opções de conferência, sem aprovação automática.
 
-1. Copie os arquivos de produção para `C:\xampp\htdocs\magic_vale\`.
-2. Inicie o Apache no painel do XAMPP.
-3. Abra `http://localhost/magic_vale/`.
+## Uso
 
-Não é necessário banco de dados, Composer, Node.js ou serviço externo para executar. PHP 8.2 e Apache foram usados na validação local. O navegador carrega os módulos JavaScript e as imagens do próprio site.
+1. Abra **Conferir encaixe no terreno**. Ajuste a opacidade, confira a grade e amplie as regiões críticas. **Reproduzir ensaio 0,43** reproduz o ensaio da especificação. As linhas magenta indicam cortes externos propostos.
+2. Abra **Explorar planta original** e ative **Sobrepor no terreno**. Confira a implantação inteira. **Usar escala do encaixe** aplica a escala estimada ao passeio local. Uma medida real independente pode ser informada em **Medir e calibrar**.
+3. Em **Revisão técnica e aprovações**, registre a medida real e a referência usada. Resolva conflitos de limite e escala antes de aprovar a sobreposição. O encaixe altera somente escala uniforme e translação, com norte fixo.
+4. Revise os recortes, a largura proposta das faixas e a tolerância. Exporte os cortes métricos. A largura inicial de 1 m é uma proposta editável, independente do intervalo de 10 m entre câmeras.
+5. Revise caminhos caminháveis, bordas, larguras e cotas por vértice. Informe malhas, materiais e referências dos elementos. Confira as estações adicionais e finais, inclusive a conectividade por cota. A cobertura vetorizada e os cortes externos precisam de conferência humana. O piso plano é apenas uma prévia aprovada separadamente.
+6. Após aprovar as etapas, selecione um ponto próximo de uma curva e bifurcação para gerar o piloto técnico. Confira a ida, a volta e a sincronização. A produção só é liberada depois da aprovação do piloto e de todos os elementos. Alterações invalidam as aprovações afetadas.
 
-## Locaweb
+As revisões ficam no IndexedDB do navegador. Exporte a revisão em JSON para transferência e arquivamento. Ao importar, os dados são preservados e as aprovações precisam ser refeitas. Alterações de geometria, escala, referência visual ou tolerância exigem nova revisão. A imagem original permanece bloqueada como referência.
 
-Envie `index.php`, `.htaccess` e a pasta `assets/` para a pasta pública do domínio ou subdiretório. Ative PHP 8.2 ou versão compatível no painel. Abra a URL publicada e confira o mapa, o passeio e a exportação. O aplicativo usa caminhos relativos e funciona em subdiretórios.
+## Coordenadas e dados
 
-O servidor precisa servir arquivos `.js` como JavaScript e `.json` como JSON. Em uma hospedagem que restrinja diretivas de `.htaccess`, ajuste as regras com o provedor caso ocorra erro 500. Não é necessário enviar `node_modules/`, `tests/`, `tools/`, `package*.json` ou documentação para a pasta pública.
+- `assets/data/park-original.json` contém os traçados iniciais e identificadores. As coordenadas u,v são pixels da imagem original de 1206 × 898. O centro aproximado da rotatória superior é a origem métrica proposta.
+- `assets/data/park.json` contém a referência corrigida. Ela serve para comparação visual e não libera produção.
+- `access-original.json` e `plan-cuts.json` registram os acessos e cortes propostos. `plan-outline.json` contém o contorno aproximado completo.
+- `surfaces*.json` contém regiões vetorizadas por cor, incluindo vazios. Regiões pequenas podem ter sido omitidas. A revisão de cobertura deve identificar e corrigir essas lacunas.
+- As transformações em `review-data.js` convertem pixels em coordenadas locais leste e norte, com inversa. As cotas Z vêm das referências fornecidas.
+- A amostragem dos caminhos mantém distâncias acumuladas de 10 m, incluindo desníveis informados. Junções e finais podem acrescentar estações identificadas no manifesto. Caminhos com cotas diferentes não se conectam pelo mesmo ponto visual.
 
-## Dados e fidelidade
+### Malhas fornecidas
 
-`assets/data/park.json` contém os caminhos, pontos de interesse, contornos e alturas de prévia. As coordenadas usam pixels da imagem `implantacao-mapa.png`, recortada da referência enviada. O fator inicial é 0,455 m/px, estimado pela área informada e pela escala da captura do Google Earth. A escala, a orientação da bússola e o relevo precisam de levantamento para validação métrica.
+O arquivo JSON de cada elemento usa `vertices` com listas `[u,v,z]`, sendo u,v pixels da planta original e z metros no datum local. `triangles` contém trios de índices a partir de zero. Informe `color` como `#RRGGBB` ou `texture` como uma URL de dados PNG, JPEG ou WebP e `uv` com pares entre 0 e 1 por vértice. Exemplo mínimo de formato
 
-`assets/data/park-original.json` usa os pixels da planta original de 1206 × 898. Seu fator inicial de aproximadamente 0,316 m/px vem do ajuste visual de três marcos ao terreno. As duas geometrias são independentes porque as imagens apresentam diferenças. A sobreposição permite conferir essas diferenças e os limites. Alterações e calibrações locais de cada mapa são salvas separadamente.
+```json
+{"vertices":[[10,10,0],[20,10,0],[10,20,0]],"triangles":[[0,1,2]],"color":"#777777"}
+```
 
-A referência de implantação recebida é uma composição visual. Os contornos e percursos foram digitalizados aproximadamente sobre ela. As alturas, fachadas, materiais, vegetação e superfícies 3D são estimativas de prévia. O terreno é plano na cena. O passeio é renderizado em tempo real e os panoramas exportados representam essa cena. A precisão de uma visita construída exige levantamento, plantas dimensionadas, cotas e referências de fachadas aprovadas.
+O exemplo ilustra o formato e não representa uma construção do parque. Para o ambiente de fundo, envie um panorama equiretangular 2:1. Para caminhos, trilhos e marcações circulares, informe também os contornos confirmados em pixels como uma lista de pares ou de anéis. O verde mostra o contorno fornecido e o magenta mostra a malha. Para construções, atrações, vegetação e demais superfícies, use referências aprovadas. A projeção ortográfica é comparada com os polígonos por amostragem. A tolerância não substitui levantamento ou revisão visual.
 
-Em **Conferir encaixe no terreno**, a planta original recortada pode ser comparada à captura do Google Earth e à referência corrigida. O recorte do contorno é aproximado. **Encaixar no limite** busca uma escala uniforme que caiba no polígono com o norte fixo. O encaixe pode diferir da referência visual e reduzir bastante a escala. O valor calculado exige conferência com medidas reais. **Ajustar por pontos** permite marcar correspondências e calcular um ajuste de escala e posição. A exportação salva a transformação em pixels da captura original.
+O manifesto de exportação contém identificador, pixels, coordenadas locais, altura da câmera, distância acumulada por percurso, tipo de estação e vizinhos. A câmera fica 1,60 m acima do piso local informado. A exportação usa imagens equiretangulares de 2048 × 1024 a partir da mesma cena.
 
-O ajuste de sobreposição fica neste navegador e serve à conferência. Na implantação corrigida, mapa e cena usam `park.json`. Na planta original, usam `park-original.json`. Para publicar uma revisão, atualize os dados e as geometrias após aprovar o levantamento. A calibração por distância altera a escala e o rumo do mapa e do passeio no navegador local. Os campos exportados `metersPerPixel` e `northYawDegrees` podem ser copiados para o respectivo `coordinateSystem` após revisão.
+## XAMPP e Locaweb
 
-Em **Editar elementos**, selecione um elemento e arraste seus vértices. Os vértices compartilhados dos caminhos se movem juntos. Aplicar salva a geometria no navegador e atualiza o passeio local. Exporte o JSON para compartilhar ou importar uma revisão. Para publicar, copie os campos exportados para `park.json`, regenere as imagens com `tools/prepare_images.py` e execute os testes.
+Copie `index.php`, `.htaccess` e `assets/` para `C:\xampp\htdocs\magic_vale\` e abra `http://localhost/magic_vale/`. Na Locaweb, envie os mesmos arquivos para a pasta pública e habilite PHP 8.2 ou compatível. Os caminhos são relativos e funcionam em subdiretórios. O servidor deve servir JavaScript e JSON corretamente. A aplicação não exige banco de dados, Node ou serviço externo em execução.
 
-O projeto preserva a referência recebida em `assets/images/referencia-implantacao.png`, a captura do terreno em `terreno-google-earth.png` e a planta original em `planta-original.jpeg`. Verifique os direitos de publicação das imagens antes de divulgar o site. A imagem de satélite tem atribuição ao Google Earth na captura original.
+O navegador precisa de WebGL 2 para a vista 3D. A publicação real na Locaweb e a validação em dispositivos de destino dependem de acesso à hospedagem. Confira também os direitos de uso das imagens da planta e da captura.
 
-## Desenvolvimento e testes
+## Desenvolvimento
 
-Com Node.js instalado, execute `npm ci` e `npm test`. Para o smoke de navegador, inicie um servidor PHP e execute `npm run smoke`. A variável `BASE_URL` informa a URL e `CHROME_PATH` permite apontar para o executável do Chrome. O padrão no Windows usa o Chrome instalado em Program Files.
+Execute `npm ci`, `npm test` e `npm run smoke` com um servidor PHP/Apache ativo. Configure `BASE_URL` e, se necessário, `CHROME_PATH`. Para testar o fluxo completo de aprovação e exportação, execute `npm run batch-smoke` com `BATCH_OUTPUT` apontando para um ZIP de teste. Esse teste usa uma revisão sintética isolada no navegador de QA.
 
-As imagens e a lista de candidatos à vegetação já estão preparadas. Para regenerá-las após editar os dados, execute `python tools/prepare_images.py` e `python tools/prepare_original.py` com Pillow, NumPy e OpenCV instalados. Revise os resultados antes de publicar.
-
-O teste completo de exportação pode ser executado com `npm run batch-smoke`, usando `BASE_URL` e `BATCH_OUTPUT` para indicar o servidor e o arquivo ZIP de saída.
-
-Consulte `docs/QA.md` para os testes executados e as limitações conhecidas.
+As máscaras e os polígonos provisórios podem ser regenerados com `python tools/prepare_images.py`, `python tools/prepare_original.py` e `python tools/vectorize_surfaces.py`. São necessários Pillow, NumPy e OpenCV. Revise os resultados após a regeneração. Consulte `docs/QA.md`.
 
 Three.js 0.170.0 está incluído localmente sob licença MIT em `assets/vendor/THREE-LICENSE.txt`.

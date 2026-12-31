@@ -7,60 +7,56 @@
     "cameraHeight": 1.6,
     "stationSpacing": 10,
     "northYawDegrees": -180,
+    "originPixels": [708,90],
     "estimated": true
   },
   "assets": {
-    "map": "planta-original.jpeg",
-    "ground": "piso-original.jpg",
-    "roof": "planta-original.jpeg",
-    "water": "agua-original.png",
-    "vegetation": "vegetacao-original.png"
+    "map": "planta-original.jpeg"
   },
   "paths": [
-    {"name":"Entrada e praça central","points":[[1142,460],[1110,497],[1072,535],[1040,520],[1005,520],[960,530],[920,499],[875,448],[830,405],[790,420],[760,410],[710,402],[660,375],[610,360],[585,350],[550,330],[510,305],[470,284],[427,260],[385,236],[345,210],[300,186],[278,173]]},
-    {"name":"Passeio das atrações","points":[[790,420],[775,448],[785,485],[805,525],[825,555],[833,595],[840,610],[840,640],[825,660],[820,680],[850,690],[880,700],[910,706]]},
-    {"name":"Passeio do lago","points":[[585,350],[560,370],[525,386],[505,395]]},
-    {"name":"Acesso aos edifícios","points":[[585,350],[580,330],[590,310],[604,280],[615,250],[628,220],[647,190]]},
-    {"name":"Praça norte","points":[[385,236],[375,207],[375,180],[367,164],[335,164],[300,169],[278,173]]},
-    {"name":"Acesso ao circo","points":[[833,595],[861,589],[878,593],[875,620],[875,645],[880,665],[875,680],[850,690]]},
-    {"name":"Acesso à bilheteria","points":[[880,700],[920,700],[946,700],[974,688],[996,661],[1010,631],[1016,594],[1000,570],[990,550],[995,530],[1005,520]]},
-    {"name":"Praça das atrações","points":[[775,448],[783,425],[790,420]]}
+    {"id":"CAM-001","name":"Entrada e praça central","points":[[1142,460],[1110,497],[1072,535],[1040,520],[1005,520],[960,530],[920,499],[875,448],[830,405],[790,420],[760,410],[710,402],[660,375],[610,360],[585,350],[550,330],[510,305],[470,284],[427,260],[385,236],[345,210],[300,186],[278,173]]},
+    {"id":"CAM-002","name":"Passeio das atrações","points":[[790,420],[775,448],[785,485],[805,525],[825,555],[833,595],[840,610],[840,640],[825,660],[820,680],[850,690],[880,700],[910,706]]},
+    {"id":"CAM-003","name":"Passeio do lago","points":[[585,350],[560,370],[525,386],[505,395]]},
+    {"id":"CAM-004","name":"Acesso aos edifícios","points":[[585,350],[580,330],[590,310],[604,280],[615,250],[628,220],[647,190]]},
+    {"id":"CAM-005","name":"Praça norte","points":[[385,236],[375,207],[375,180],[367,164],[335,164],[300,169],[278,173]]},
+    {"id":"CAM-006","name":"Acesso ao circo","points":[[833,595],[861,589],[878,593],[875,620],[875,645],[880,665],[875,680],[850,690]]},
+    {"id":"CAM-007","name":"Acesso à bilheteria","points":[[880,700],[920,700],[946,700],[974,688],[996,661],[1010,631],[1016,594],[1000,570],[990,550],[995,530],[1005,520]]},
+    {"id":"CAM-008","name":"Praça das atrações","points":[[775,448],[783,425],[790,420]]}
   ],
   "places": [
-    {"name":"Entrada de pedestres","point":[1142,460],"description":"Acesso principal indicado na planta."},
-    {"name":"Edifício principal","point":[505,395],"description":"Passeio junto ao edifício principal."},
-    {"name":"Lago e roda-gigante","point":[560,370],"description":"Passeio ao norte do lago."},
-    {"name":"Edifícios centrais","point":[615,250],"description":"Passagem entre os edifícios."},
-    {"name":"Circo e atrações","point":[875,645],"description":"Passeio junto às atrações."},
-    {"name":"Bilheteria","point":[910,706],"description":"Acesso à bilheteria."}
+    {"id":"LOC-001","name":"Entrada de pedestres","point":[1142,460],"description":"Acesso principal indicado na planta."},
+    {"id":"CON-001","name":"Edifício principal","point":[505,395],"description":"Passeio junto ao edifício principal."},
+    {"id":"LOC-003","name":"Lago e roda-gigante","point":[560,370],"description":"Passeio ao norte do lago."},
+    {"id":"LOC-004","name":"Edifícios centrais","point":[615,250],"description":"Passagem entre os edifícios."},
+    {"id":"LOC-005","name":"Circo e atrações","point":[875,645],"description":"Passeio junto às atrações."},
+    {"id":"CON-006","name":"Bilheteria","point":[910,706],"description":"Acesso à bilheteria."}
   ],
   "structures": [
-    {"name":"Edifício principal","height":9,"roofType":"tile","polygon":[[252,405],[281,391],[274,317],[352,291],[390,350],[452,336],[495,439],[461,455],[477,531],[367,575],[328,497],[289,514],[251,437]]},
-    {"name":"Edifício central 1","height":7,"polygon":[[520,276],[554,202],[609,222],[570,310]]},
-    {"name":"Edifício central 2","height":7,"polygon":[[599,341],[649,243],[698,260],[650,363]]},
-    {"name":"Cobertura central","height":4,"polygon":[[671,352],[699,310],[772,344],[739,399]]},
-    {"name":"Pavilhão da entrada","height":3,"open":true,"polygon":[[1005,551],[1023,528],[1072,553],[1057,581]]},
-    {"name":"Bilheteria","height":3,"polygon":[[854,744],[879,716],[946,714],[955,738],[914,747],[864,763]]}
+    {"id":"LOC-002","name":"Edifício principal","polygon":[[252,405],[281,391],[274,317],[352,291],[390,350],[452,336],[495,439],[461,455],[477,531],[367,575],[328,497],[289,514],[251,437]]},
+    {"id":"CON-002","name":"Edifício central 1","polygon":[[520,276],[554,202],[609,222],[570,310]]},
+    {"id":"CON-003","name":"Edifício central 2","polygon":[[599,341],[649,243],[698,260],[650,363]]},
+    {"id":"CON-004","name":"Cobertura central","polygon":[[671,352],[699,310],[772,344],[739,399]]},
+    {"id":"CON-005","name":"Pavilhão da entrada","polygon":[[1005,551],[1023,528],[1072,553],[1057,581]]},
+    {"id":"LOC-006","name":"Bilheteria","polygon":[[854,744],[879,716],[946,714],[955,738],[914,747],[864,763]]}
   ],
   "road": {
-    "width": 4.2,
+    "id": "VIA-001",
     "points": [[208,189],[213,146],[229,116],[260,99],[307,94],[395,94],[492,95],[570,96],[606,106],[623,132],[640,161],[661,179],[702,190],[741,207],[755,239],[758,280],[774,321],[803,361],[838,404],[876,450],[914,497],[950,529],[989,551],[1009,584],[1011,624],[995,656],[965,680],[926,693],[887,700],[855,705],[830,696],[810,665],[789,620],[762,573],[730,541],[690,522],[645,517],[602,522],[554,537],[506,560],[457,589],[411,624],[365,657],[332,679],[310,684],[286,673],[266,636],[248,581],[231,521],[219,454],[211,381],[207,306],[204,245]]
   },
   "coasters": [
-    {"name":"Montanha-russa oeste","points":[[233,257,3],[240,241,4],[255,229,5],[277,225,6],[302,232,6],[326,249,5],[348,262,4],[370,261,4],[380,250,5],[372,236,6],[351,226,7],[330,225,7],[309,236,6],[289,252,5],[269,269,4],[249,275,3],[237,269,3],[235,253,3],[244,242,4],[261,240,5],[280,249,6],[301,264,5],[326,276,4],[351,278,4],[365,268,5],[345,262,6],[318,272,5],[289,287,4],[262,301,3],[243,304,3],[233,294,3],[235,277,3]]},
-    {"name":"Montanha-russa norte","points":[[410,202,3],[421,191,4],[439,191,5],[459,201,6],[480,214,6],[500,225,5],[507,238,4],[499,250,4],[485,255,5],[465,248,5],[445,234,4],[425,227,3],[413,219,3]]}
+    {"id":"TRI-001","name":"Montanha-russa oeste","points":[[233,257],[240,241],[255,229],[277,225],[302,232],[326,249],[348,262],[370,261],[380,250],[372,236],[351,226],[330,225],[309,236],[289,252],[269,269],[249,275],[237,269],[235,253],[244,242],[261,240],[280,249],[301,264],[326,276],[351,278],[365,268],[345,262],[318,272],[289,287],[262,301],[243,304],[233,294],[235,277]]},
+    {"id":"TRI-002","name":"Montanha-russa norte","points":[[410,202],[421,191],[439,191],[459,201],[480,214],[500,225],[507,238],[499,250],[485,255],[465,248],[445,234],[425,227],[413,219]]}
   ],
-  "flowers": [[303,140,1],[250,209,1],[245,346,1],[436,312,1],[295,554,1],[365,604,1],[495,521,1],[588,351,1],[561,115,1]],
   "rides": [
-    {"name":"Circo","center":[940,614],"radius":61,"height":9,"type":"tent"},
-    {"name":"Roda-gigante","center":[638,467],"radius":36,"height":13,"type":"wheel"},
-    {"name":"Atração 1","center":[734,451],"radius":21,"height":3,"type":"carousel","colors":["#f4b822","#fff0a4"]},
-    {"name":"Atração 2","center":[745,512],"radius":25,"height":3,"type":"spinner","colors":["#305d9d","#d59139"]},
-    {"name":"Atração 3","center":[778,561],"radius":23,"height":3,"type":"carousel","colors":["#c24231","#397c9d"]},
-    {"name":"Atração 4","center":[812,625],"radius":23,"height":3,"type":"spinner","colors":["#d87d24","#473e34"]},
-    {"name":"Atração 5","center":[851,666],"radius":20,"height":3,"type":"carousel","colors":["#3b83a2","#e6bc72"]},
-    {"name":"Atração 6","center":[866,552],"radius":25,"height":4,"type":"spinner","colors":["#c94031","#346ba1"]},
-    {"name":"Atração 7","center":[810,445],"radius":22,"height":3,"type":"spinner","colors":["#ae4f38","#ddad67"]},
-    {"name":"Atração 8","center":[525,346],"radius":19,"height":3,"type":"carousel","colors":["#d3a14c","#715d38"]}
+    {"id":"ATR-001","name":"Circo","center":[940,614],"radius":61},
+    {"id":"ATR-002","name":"Roda-gigante","center":[638,467],"radius":36},
+    {"id":"ATR-003","name":"Atração 1","center":[734,451],"radius":21},
+    {"id":"ATR-004","name":"Atração 2","center":[745,512],"radius":25},
+    {"id":"ATR-005","name":"Atração 3","center":[778,561],"radius":23},
+    {"id":"ATR-006","name":"Atração 4","center":[812,625],"radius":23},
+    {"id":"ATR-007","name":"Atração 5","center":[851,666],"radius":20},
+    {"id":"ATR-008","name":"Atração 6","center":[866,552],"radius":25},
+    {"id":"ATR-009","name":"Atração 7","center":[810,445],"radius":22},
+    {"id":"ATR-010","name":"Atração 8","center":[525,346],"radius":19}
   ]
 }

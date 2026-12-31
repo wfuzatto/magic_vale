@@ -26,7 +26,7 @@ test('estações da planta original conectadas em até dez metros',()=>{
 });
 test('arquivos da planta original existem',async()=>{
   for(const file of Object.values(data.assets)) await access(new URL('../assets/images/'+file,import.meta.url));
-  await access(new URL('../assets/data/trees-original.json',import.meta.url));
+  await access(new URL('../assets/data/surfaces-original.json',import.meta.url));
 });
 test('sobreposição preserva coordenadas e escala métrica',()=>{
   const t=defaultRegistration();

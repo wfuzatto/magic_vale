@@ -19,3 +19,12 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 @media(max-width:780px){.topbar{height:auto;min-height:64px;padding:10px 12px}.brand{font-size:17px}.brand-icon{padding:5px;font-size:21px}nav button{padding:8px;font-size:13px}main{display:flex;flex-direction:column;min-height:0}.viewer{height:58dvh;min-height:300px}.panel{max-height:none;border-left:0;padding:20px}.walk-help{font-size:11px;max-width:85%}}
 @media(max-width:780px){.mini-map{width:120px;right:8px;bottom:8px}.walk-help{bottom:8px;left:8px;max-width:calc(100% - 140px)}}
 .layout-link{display:block;text-decoration:none}
+.technical-label{position:absolute;top:14px;left:14px;background:#263c38e8;color:white;padding:8px 12px;border-radius:8px;font-size:12px;pointer-events:none}
+#reviewDialog{width:min(1050px,96vw);padding:20px}
+.review-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+.review-grid label,#reviewDialog>label{display:grid;gap:5px;margin:8px 0}
+.review-grid textarea,.review-grid select,#reviewDialog input:not([type=checkbox]){width:100%;padding:8px;border:1px solid #bccdc2;border-radius:6px}
+#reviewCrop{width:100%;height:auto;background:#e4ebe5;border-radius:8px}
+.review-checks{display:grid;gap:8px;margin:12px 0}
+.review-grid label:has(input[type=checkbox]){display:flex;align-items:center}
+@media(max-width:700px){.review-grid{grid-template-columns:1fr}.technical-label{max-width:65%}}

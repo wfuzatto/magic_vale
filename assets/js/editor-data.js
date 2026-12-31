@@ -13,15 +13,14 @@ export function validateGeometry(geometry, system) {
     if(!Array.isArray(geometry[key]) || !geometry[key].length) errors.push('Lista inválida: '+key);
   }
   if(!geometry.road || !Array.isArray(geometry.road.points) || geometry.road.points.length<3 ||
-    !geometry.road.points.every(validPoint) || !(geometry.road.width>0)) errors.push('Via inválida.');
+    !geometry.road.points.every(validPoint)) errors.push('Via inválida.');
   if(errors.length) return errors;
   for(const p of geometry.paths) if(!Array.isArray(p.points) || p.points.length<2 || !p.points.every(validPoint)) errors.push('Percurso inválido.');
   for(const s of geometry.structures) if(!Array.isArray(s.polygon) || s.polygon.length<3 ||
-    !s.polygon.every(validPoint) || !(s.height>0 && s.height<150) ||
-    (s.roofType!=null && !['flat','tile'].includes(s.roofType))) errors.push('Estrutura inválida.');
-  for(const r of geometry.rides) if(!validPoint(r.center) || !(r.radius>0 && r.height>0)) errors.push('Atração inválida.');
+    !s.polygon.every(validPoint)) errors.push('Estrutura inválida.');
+  for(const r of geometry.rides) if(!validPoint(r.center) || !(r.radius>0)) errors.push('Atração inválida.');
   for(const c of geometry.coasters) if(!Array.isArray(c.points) || c.points.length<3 ||
-    !c.points.every(p=>validPoint(p) && Number.isFinite(p[2]) && p[2]>0 && p[2]<150)) errors.push('Montanha-russa inválida.');
+    !c.points.every(validPoint)) errors.push('Trilho inválido.');
   for(const p of geometry.places) if(!validPoint(p.point)) errors.push('Local inválido.');
   if(errors.length) return errors;
   const graph=buildGraph(geometry.paths,metersPerPixel,stationSpacing);

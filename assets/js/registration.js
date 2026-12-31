@@ -45,8 +45,82 @@ export function pointInside(point, polygon) {
   }
   return inside;
 }
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function trianglesOf(poly) {
+  const p=[...poly],result=[];
+  if(p.length<3) return result;
+  const signed=p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0];},0);
+  if(signed<0) p.reverse();
+  let guard=0;
+  while(p.length>3 && guard++<poly.length**2) {
+    let found=false;
+    for(let i=0;i<p.length;i++) {
+      const a=p[(i+p.length-1)%p.length],b=p[i],c=p[(i+1)%p.length];
+      if(cross(a,b,c)<=1e-8) continue;
+      const occupied=p.some(q=>q!==a && q!==b && q!==c &&
+        cross(a,b,q)>=-1e-8 && cross(b,c,q)>=-1e-8 && cross(c,a,q)>=-1e-8);
+      if(!occupied) {result.push([a,b,c]);p.splice(i,1);found=true;break;}
+    }
+    if(!found) throw new Error('Contorno inválido para cálculo de área.');
+  }
+  if(p.length===3) result.push(p);
+  return result;
+}
+function clipTriangle(subject,clip) {
+  let out=subject;
+  if(cross(...clip)<0) clip=[...clip].reverse();
+  for(let i=0;i<3;i++) {
+    const a=clip[i],b=clip[(i+1)%3],input=out;out=[];
+    for(let j=0;j<input.length;j++) {
+      const p=input[j],q=input[(j+1)%input.length],cp=cross(a,b,p),cq=cross(a,b,q);
+      if(cp>=-1e-8) out.push(p);
+      if((cp>=0)!==(cq>=0)) {
+        const t=cp/(cp-cq);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);
+      }
+    }
+  }
+  return out;
+}
+export function intersectionArea(a,b) {
+  let area=0;
+  const ta=trianglesOf(a),tb=trianglesOf(b);
+  for(const x of ta) for(const y of tb) {
+    const cut=clipTriangle(x,y);if(cut.length>=3) area+=polygonArea(cut);
+  }
+  return area;
+}
+export function inspectPlacement(outline,transform) {
+  const p=outline.map(q=>projectPlan(q,transform)),inside=intersectionArea(p,boundary);
+  const assessment=assessOutline(outline,transform);
+  let clearance=Infinity,critical=null;
+  const nearest=(q,a,b)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy || 1)));
+    return [a[0]+t*dx,a[1]+t*dy];
+  };
+  for(let i=0;i<p.length;i++) for(let j=0;j<boundary.length;j++) {
+    const a=p[i],b=p[(i+1)%p.length],c=boundary[j],d=boundary[(j+1)%boundary.length];
+    const intersects=cross(a,b,c)*cross(a,b,d)<=0 && cross(c,d,a)*cross(c,d,b)<=0 &&
+      Math.max(a[0],b[0])>=Math.min(c[0],d[0]) && Math.max(c[0],d[0])>=Math.min(a[0],b[0]) &&
+      Math.max(a[1],b[1])>=Math.min(c[1],d[1]) && Math.max(c[1],d[1])>=Math.min(a[1],b[1]);
+    const pairs=[[a,nearest(a,c,d)],[b,nearest(b,c,d)],[nearest(c,a,b),c],[nearest(d,a,b),d]];
+    if(intersects) {
+      const den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);
+      if(Math.abs(den)>1e-9) {
+        const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den;
+        const q=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];pairs.push([q,q]);
+      }
+    }
+    for(const [u,v] of pairs) {
+      const dist=Math.hypot(u[0]-v[0],u[1]-v[1]);
+      if(dist<clearance) {clearance=dist;critical={outlineEdge:i,boundaryEdge:j,point:u};}
+    }
+  }
+  const unit=earthMetersPerPixel,area=polygonArea(p)*unit**2,overlap=inside*unit**2;
+  return {...assessment,footprintArea:area,insideArea:overlap,outsideArea:Math.max(0,area-overlap),
+    freeArea:Math.max(0,earthArea-overlap),minimumClearance:clearance*unit,critical};
+}
 export function assessOutline(outline, transform) {
-  let outside=0, samples=0, maxOutside=0;
+  let outside=0, samples=0, maxOutside=0,worstPoint=null;
   for(let i=0;i<outline.length;i++) {
     const a=projectPlan(outline[i],transform), b=projectPlan(outline[(i+1)%outline.length],transform);
     const steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
@@ -61,10 +135,10 @@ export function assessOutline(outline, transform) {
         const t=Math.max(0,Math.min(1,((p[0]-u[0])*dx+(p[1]-u[1])*dy)/(dx*dx+dy*dy)));
         nearest=Math.min(nearest,Math.hypot(p[0]-u[0]-t*dx,p[1]-u[1]-t*dy));
       }
-      maxOutside=Math.max(maxOutside,nearest);
+      if(nearest>maxOutside) {maxOutside=nearest;worstPoint=p;}
     }
   }
-  return {outside,samples,maxOutsideMeters:maxOutside*earthMetersPerPixel};
+  return {outside,samples,maxOutsideMeters:maxOutside*earthMetersPerPixel,worstPoint};
 }
 
 function crosses(a,b,c,d) {

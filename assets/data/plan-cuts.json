@@ -1,0 +1,5 @@
+[
+  {"id":"COR-001","name":"Continuação oeste junto à ponte","line":[[122,80],[141,105]]},
+  {"id":"COR-002","name":"Continuação norte após a rotatória","line":[[746,58],[760,83]]},
+  {"id":"COR-003","name":"Continuação sul após a rotatória","line":[[889,852],[938,852]]}
+]
