@@ -2,6 +2,7 @@ import {featuresOf,featureSummary,metricSections,contextKey,sourceFingerprint,pi
 import {localCoordinates} from './archive.js';
 import {inspectPlacement,earthMetersPerPixel} from './registration.js';
 import {buildReviewedMesh,meshTemplate} from './mesh-builder.js';
+import {mountSurfaceAudit} from './surface-audit-ui.js';
 
 const $=id=>document.getElementById(id);
 function database() {
@@ -38,6 +39,7 @@ export async function mountReview(data,layout,onChange,registration) {
   const dialog=$('reviewDialog'),select=$('reviewItem'),canvas=$('reviewCrop'),ctx=canvas.getContext('2d');
   const plan=new Image();plan.onload=()=>{if(dialog.open) crop();if($('orthoDialog').open) drawOrtho();};
   plan.src='assets/images/'+(data.assets?.map || 'implantacao-mapa.png');
+  mountSurfaceAudit(data,layout,plan,outline);
   function refresh() {
     features=featuresOf(data);
     state.toleranceMeters ??= 2*data.coordinateSystem.metersPerPixel;

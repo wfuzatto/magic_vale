@@ -37,3 +37,6 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 #orthoCanvas{display:block;width:100%;height:auto;border-radius:8px}
 #captureDiagnostics{overflow-x:auto}#captureDiagnostics table{border-collapse:collapse;font-size:13px}
 #captureDiagnostics td{padding:6px;border:1px solid #bccdc2;white-space:nowrap}
+#surfaceAuditDialog{width:min(1000px,96vw)}
+#surfaceAuditDialog label{display:inline-block;margin:6px}
+#auditCanvas{width:100%;height:auto;display:block;cursor:zoom-in;border-radius:8px}

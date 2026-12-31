@@ -29,7 +29,8 @@ As revisões ficam no IndexedDB do navegador. Exporte a revisão em JSON para tr
 - `assets/data/park-original.json` contém os traçados iniciais e identificadores. As coordenadas u,v são pixels da imagem original de 1206 × 898. O centro aproximado da rotatória superior é a origem métrica proposta.
 - `assets/data/park.json` contém a referência corrigida. Ela serve para comparação visual e não libera produção.
 - `access-original.json` e `plan-cuts.json` registram os acessos e cortes propostos. `plan-outline.json` contém o contorno aproximado completo.
-- `surfaces*.json` contém regiões vetorizadas por cor, incluindo vazios. Regiões pequenas podem ter sido omitidas. A revisão de cobertura deve identificar e corrigir essas lacunas.
+- `surfaces*.json` contém regiões vetorizadas por cor, incluindo vazios. Na planta original, os contornos seguem as células das máscaras provisórias, inclusive regiões de um pixel. A revisão deve conferir se as máscaras correspondem aos elementos reais da planta.
+- **Conferir máscaras e contornos** sobrepõe as máscaras e os vetores à planta original. `surface-audit.json` mede faltantes e extras na rasterização pelos centros dos pixels. A auditoria compara com as máscaras por cor e não comprova a classificação visual.
 - As transformações em `review-data.js` convertem pixels em coordenadas locais leste e norte, com inversa. As cotas Z vêm das referências fornecidas.
 - A amostragem dos caminhos mantém distâncias acumuladas de 10 m, incluindo desníveis informados. Junções e finais podem acrescentar estações identificadas no manifesto. Caminhos com cotas diferentes não se conectam pelo mesmo ponto visual.
 - As malhas aprovadas são cortadas em faixas métricas na montagem da cena. As emendas interpolam cotas, coordenadas de textura e normais. Os cortes preservam a geometria contínua entre faixas.
@@ -68,5 +69,7 @@ O navegador precisa de WebGL 2 para a vista 3D. A publicação real na Locaweb e
 Execute `npm ci`, `npm test` e `npm run smoke` com um servidor PHP/Apache ativo. Configure `BASE_URL` e, se necessário, `CHROME_PATH`. Para testar o fluxo completo de aprovação e exportação, execute `npm run batch-smoke` com `BATCH_OUTPUT` apontando para um ZIP de teste. Esse teste usa uma revisão sintética isolada no navegador de QA.
 
 As máscaras e os polígonos provisórios podem ser regenerados com `python tools/prepare_images.py`, `python tools/prepare_original.py` e `python tools/vectorize_surfaces.py`. São necessários Pillow, NumPy e OpenCV. Revise os resultados após a regeneração. Consulte `docs/QA.md`.
+
+Depois de vetorizar, execute `python tools/audit_surfaces.py` e `python -m unittest discover -s tests -p test_pixel_contours.py` para conferir a cobertura das máscaras originais.
 
 Three.js 0.170.0 está incluído localmente sob licença MIT em `assets/vendor/THREE-LICENSE.txt`.

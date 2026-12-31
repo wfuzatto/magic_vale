@@ -132,6 +132,7 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
     <label>Altura do sol acima do horizonte, em graus <input id="sunAltitude" type="number" min="0.001" max="89.999" step="any"></label>
     <button class="secondary" id="reviewSections">Exportar cortes horizontais</button>
     <button class="secondary" id="openOrthographic">Comparar projeção ortográfica</button>
+    <button class="secondary" id="openSurfaceAudit">Conferir máscaras e contornos</button>
     <div class="review-checks">
       <label><input id="approve-overlap" type="checkbox"> Aprovo a sobreposição, os cortes externos e a escala</label>
       <label><input id="approve-sections" type="checkbox"> Aprovo as faixas e tolerâncias propostas</label>
@@ -155,6 +156,16 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
     <p id="orthoStatus" role="status"></p>
     <button class="secondary" id="orthoPng">Salvar comparação PNG</button>
     <button class="secondary" id="orthoReport">Exportar desvios por elemento</button>
+  </dialog>
+  <dialog id="surfaceAuditDialog">
+    <div class="dialog-head"><strong>Conferência de água e vegetação</strong><button id="closeSurfaceAudit" aria-label="Fechar">×</button></div>
+    <label>Camada <select id="auditKind"><option value="agua">Água</option><option value="vegetacao">Vegetação</option></select></label>
+    <label><input type="checkbox" id="auditMask" checked> Máscara provisória</label>
+    <label><input type="checkbox" id="auditVectors" checked> Contornos vetoriais</label>
+    <label><input type="checkbox" id="auditDiff" checked> Diferenças</label>
+    <button class="secondary" id="auditReset">Restaurar ampliação</button>
+    <canvas id="auditCanvas" width="1206" height="898" aria-label="Comparação das máscaras sobre a planta"></canvas>
+    <p id="auditStatus" role="status"></p>
   </dialog>
   <dialog id="batchDialog">
     <strong>Exportação de panoramas</strong>

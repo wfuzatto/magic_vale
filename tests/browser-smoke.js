@@ -139,6 +139,12 @@ try {
   await page.locator('.layout-link').click();
   await page.locator('#loading').waitFor({state:'hidden'});
   assert.match(page.url(),/layout=original/);
+  await page.locator('#reviewOpen').click();await page.locator('#openSurfaceAudit').click();
+  await page.waitForFunction(()=>document.getElementById('auditStatus').textContent.includes('faltantes'));
+  await page.locator('#auditKind').selectOption('vegetacao');
+  assert.match(await page.locator('#auditStatus').textContent(),/0 faltantes/);
+  await page.locator('#auditCanvas').click();await page.locator('#auditReset').click();
+  await page.locator('#closeSurfaceAudit').click();await page.locator('#reviewClose').click();
   await page.locator('#showOverlay').check();
   await page.locator('#overlayTools').waitFor({state:'visible'});
   assert.match(await page.locator('#overlayStatus').textContent(),/Escala do encaixe/);
