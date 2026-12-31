@@ -230,6 +230,18 @@ $originalLayout = ($_GET['layout'] ?? '') === 'original';
     </div>
     <h2>Medidas estimadas do contorno</h2>
     <details><summary>Conferir escalas da captura</summary><div id="captureDiagnostics"></div></details>
+    <details id="surveyDetails"><summary>Conferir levantamento KML, KMZ ou coordenadas</summary>
+      <p>Os dados são processados neste navegador. Associe os vértices do levantamento aos pontos A–J da captura. O cálculo não altera a planta nem aprova o encaixe.</p>
+      <label>Arquivo <input id="surveyFile" type="file" accept=".kml,.kmz"></label>
+      <label>Ou coordenadas KML (longitude,latitude,altitude opcional) <textarea id="surveyCoordinates" rows="3"></textarea></label>
+      <button class="secondary" id="surveyPaste">Ler coordenadas</button>
+      <label>Polígono <select id="surveyPolygon" disabled></select></label>
+      <div id="surveyMappings" class="survey-mappings"></div>
+      <button class="secondary" id="surveyFit" disabled>Calcular desvios</button>
+      <label><input type="checkbox" id="surveyOverlay" disabled> Mostrar levantamento em ciano</label>
+      <p id="surveyStatus" role="status"></p><pre id="surveyReport"></pre>
+      <button class="secondary" id="surveyExport" disabled>Exportar relatório do levantamento</button>
+    </details>
     <p id="placementMetrics"></p>
     <label>Ampliar região <select id="registrationFocus"><option value="outline">Contorno completo</option></select></label>
     <p id="focusMetrics"></p>

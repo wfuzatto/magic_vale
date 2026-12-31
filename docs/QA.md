@@ -2,6 +2,8 @@
 
 ## Cobertura
 
+- A importação de levantamento é verificada com KML e KMZ armazenado e compactado, CRC inválido, projeção WGS84, transformação inversa e associações no navegador. Os dados de teste são sintéticos.
+
 - `npm test` verifica transformação reversível, interseção de polígonos côncavos, escala, cortes com vazios, amostragem acumulada e cotas, identificadores, projeção de malhas e bloqueio de produção.
 - Os testes de geração verificam superfícies com vazios, cotas por vértice, materiais por face e rejeição de dados incompletos. O smoke também gera e aprova um volume sintético no navegador.
 - `npm run smoke` verifica carregamento, zoom, revisão, cortes exportados, ensaio de encaixe, edição, calibração, aprovação da prévia plana, navegação e bloqueio de produção. Inclui desktop e celular.

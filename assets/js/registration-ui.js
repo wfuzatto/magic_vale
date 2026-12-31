@@ -2,11 +2,13 @@ import { boundary, earthMetersPerPixel, projectPlan, fitNorth, defaultRegistrati
 import {captureDiagnostics} from './capture-calibration.js';
 import {referenceCalibration} from './reference-calibration.js';
 import {fitViewport,screenToWorld} from './map-viewport.js';
+import {mountSurvey} from './survey-ui.js';
 
 const $=id=>document.getElementById(id), dialog=$('registrationDialog');
 const canvas=$('registrationCanvas'), ctx=canvas.getContext('2d'), sourceCanvas=$('sourceCanvas');
 let images,outline,access=[],cuts=[],initial,transform,viewport,drag,matching=false,pairs=[],pending=null,northDegrees=15;
 let fitWorker=null,fitResult=null,alternatives=[];
+const survey=mountSurvey(()=>fitView());
 function showCaptureDiagnostics() {
   const d=captureDiagnostics(),root=$('captureDiagnostics'),table=document.createElement('table');
   const row=values=>{const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td);}table.append(tr);};
@@ -31,7 +33,7 @@ function coords(e,element) {
 }
 function fitView() {
   if(!outline || !transform) return;
-  viewport=fitViewport([...boundary,...outline.map(p=>projectPlan(p,transform))],canvas.width,canvas.height,32);
+  viewport=fitViewport([...boundary,...outline.map(p=>projectPlan(p,transform)),...(survey.overlay()?.points || [])],canvas.width,canvas.height,32);
   draw();
 }
 function worldCoords(e) {return screenToWorld(coords(e,canvas),viewport);}
@@ -82,6 +84,13 @@ function draw() {
   ctx.fillStyle='#203c30';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.save();ctx.translate(viewport.ox,viewport.oy);ctx.scale(viewport.scale,viewport.scale);
   layers(ctx,$('registrationBase').value);
+  const surveyLayer=survey.overlay();
+  if(surveyLayer && $('registrationBase').value==='earth') {
+    ctx.save();ctx.strokeStyle='#35eaff';ctx.lineWidth=3;ctx.setLineDash([8,4]);ctx.beginPath();
+    surveyLayer.points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+    for(const [a,b] of surveyLayer.anchors) {ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
+    ctx.restore();
+  }
   for(const [i,t] of alternatives.entries()) {
     ctx.save();ctx.strokeStyle=['#55e6ff','#ffb64e','#c9a4ff','#79ff94'][i];ctx.lineWidth=3;ctx.setLineDash([7,5]);ctx.beginPath();
     outline.forEach((p,j)=>{const q=projectPlan(p,t);j?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();ctx.stroke();ctx.restore();
@@ -95,7 +104,11 @@ function draw() {
     }
     ctx.restore();
   }
-  for(const p of boundary) {ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fill();}
+  for(const [i,p] of boundary.entries()) {
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(...p,3,0,Math.PI*2);ctx.fill();
+    ctx.font='bold 15px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#172f28';
+    const label=String.fromCharCode(65+i);ctx.strokeText(label,p[0]+5,p[1]-5);ctx.fillText(label,p[0]+5,p[1]-5);
+  }
   if(matching) for(const pair of pairs) {
     ctx.fillStyle='#ff4770';ctx.beginPath();ctx.arc(...pair.target,6,0,Math.PI*2);ctx.fill();
   }
@@ -177,7 +190,11 @@ $('registration').onclick=async()=>{
   } catch { $('registrationResult').textContent='Não foi possível carregar a sobreposição.'; }
 };
 $('closeRegistration').onclick=()=>dialog.close();
-$('registrationBase').onchange=draw;$('planOpacity').oninput=draw;$('registrationGrid').onchange=draw;
+$('registrationBase').onchange=()=>{
+  if($('registrationBase').value!=='earth') $('surveyOverlay').checked=false;
+  fitView();
+};
+$('planOpacity').oninput=draw;$('registrationGrid').onchange=draw;
 $('registrationFocus').onchange=draw;
 $('fitRegistrationView').onclick=fitView;
 $('testRegistration').onclick=()=>{
@@ -217,7 +234,7 @@ $('matchPoints').onclick=()=>{
   if(matching) {endMatching();return;}
   matching=true;pairs=[];pending=null;
   sourceCanvas.hidden=false;$('matchHint').hidden=false;$('finishMatch').hidden=false;
-  $('matchPoints').textContent='Cancelar ajuste';$('registrationBase').value='reference';hint();
+  $('matchPoints').textContent='Cancelar ajuste';$('registrationBase').value='reference';$('surveyOverlay').checked=false;hint();
 };
 sourceCanvas.onpointerdown=e=>{if(matching) {pending=coords(e,sourceCanvas);hint();}};
 $('finishMatch').onclick=()=>{

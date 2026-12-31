@@ -14,6 +14,8 @@ A captura informa 32.691,45 m² e 892,95 m. A escala pela área é aproximadamen
 
 **Propor posições nesta escala** apresenta até quatro translações válidas, com contornos tracejados para comparação. A busca amostra posições e verifica as bordas completas de cada opção. A lista pode omitir opções entre pontos da grade.
 
+Em **Conferir encaixe no terreno → Conferir levantamento KML, KMZ ou coordenadas**, importe o contorno WGS84 e associe os vértices aos pontos A–J da captura. O cálculo usa uma projeção local leste/norte e uma transformação de similaridade para mostrar escala, rumo e resíduos. O contorno estimado aparece em ciano. O relatório pode ser exportado em JSON. A leitura ocorre no navegador e ignora altitudes KML. O resultado é diagnóstico e não altera o norte, a planta ou as aprovações. Confira a correspondência dos pontos e solicite cotas de levantamento separadamente. Arquivos KMZ exigem suporte a descompressão no navegador.
+
 ## Uso
 
 1. Abra **Conferir encaixe no terreno**. Ajuste a opacidade, confira a grade e amplie as regiões críticas. **Reproduzir ensaio 0,43** reproduz o ensaio da especificação. As linhas magenta indicam cortes externos propostos.

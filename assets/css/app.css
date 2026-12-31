@@ -40,3 +40,7 @@ dialog{border:0;border-radius:14px;padding:14px;width:min(1000px,94vw);max-heigh
 #surfaceAuditDialog{width:min(1000px,96vw)}
 #surfaceAuditDialog label{display:inline-block;margin:6px}
 #auditCanvas{width:100%;height:auto;display:block;cursor:zoom-in;border-radius:8px}
+.survey-mappings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0}
+#surveyDetails label{display:grid;gap:4px;margin:8px 0}#surveyDetails label:has(input[type=checkbox]){display:flex;align-items:center}
+#surveyDetails select,#surveyDetails textarea{max-width:100%;padding:6px;border:1px solid var(--line);border-radius:6px}
+#surveyReport{white-space:pre-wrap;overflow-wrap:anywhere}
